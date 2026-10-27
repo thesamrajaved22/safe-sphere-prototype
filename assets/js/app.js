@@ -1,0 +1,320 @@
+/* Safe Sphere — app shell + shared UI helpers.
+   Every page sets <body data-page data-title [data-back]> and puts its content in <main id="page">.
+   All pages live one folder below /prototype, so "../" is the prototype root. */
+
+(function () {
+  "use strict";
+
+  // ---------- Theme (before first paint) ----------
+  var THEME_KEY = "ss-theme";
+  function storedTheme() { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } }
+  function applyTheme(t) {
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    else document.documentElement.removeAttribute("data-theme");
+  }
+  var initial = storedTheme() || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  applyTheme(initial);
+
+  var D = window.SS_DATA;
+  var ROOT = "../";
+
+  var NAV = [
+    { id: "home",     label: "Home",       icon: "home",          href: "screens/dashboard.html" },
+    { id: "missions", label: "Missions",   icon: "assignment",    href: "screens/missions.html" },
+    { id: "map",      label: "Map",        icon: "map",           href: "screens/coming-soon.html?s=map" },
+    { id: "reports",  label: "Reports",    icon: "bar_chart",     href: "screens/coming-soon.html?s=reports" },
+    { id: "training", label: "Training",   icon: "school",        href: "screens/coming-soon.html?s=training" },
+    { id: "help",     label: "Quick help", icon: "support",       href: "screens/coming-soon.html?s=help" }
+  ];
+
+  var LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="3"/><circle cx="20" cy="14" r="4" fill="var(--md-sys-color-primary)"/><path d="M8 25c4-3 8-3 12 0s8 3 12 0" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="3" stroke-linecap="round"/></svg>';
+
+  // ---------- Small helpers ----------
+  var SS = window.SS = {};
+  SS.esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  SS.icon = function (name, cls) { return '<span class="icon' + (cls ? " " + cls : "") + '" aria-hidden="true">' + name + "</span>"; };
+  SS.ago = function (min) {
+    if (min < 60) return min + " min ago";
+    if (min < 1440) return Math.round(min / 60) + " h ago";
+    return Math.round(min / 1440) + " d ago";
+  };
+  SS.coords = function (lat, lng) { return lat.toFixed(4) + "° N, " + lng.toFixed(4) + "° E"; };
+  SS.mission = function (id) { return D.missions.filter(function (m) { return m.id === id; })[0]; };
+  SS.param = function (k) { return new URLSearchParams(location.search).get(k); };
+
+  // ---------- Priority / status chips ----------
+  SS.priorityChip = function (p) {
+    var m = D.priorities[p];
+    return '<span class="priority ' + p + '">' + SS.icon(m.icon) + m.label + "</span>";
+  };
+  SS.statusChip = function (m) {
+    if (m.state === "available") return '<span class="status new">New alert</span>';
+    if (m.state === "completed") return '<span class="status done">Completed</span>';
+    return '<span class="status active">' + D.stages[m.stage] + "</span>";
+  };
+
+  // ---------- Mission card (single component, audit C2/C5/M5) ----------
+  SS.missionCard = function (m, opts) {
+    opts = opts || {};
+    var t = D.types[m.type];
+    var people = m.people + (m.peoplePlus ? "+" : "") + " people";
+    var href = ROOT + "screens/mission-details.html?id=" + m.id;
+
+    // Minimal variant (Home) — vertical, after the Final PDF card:
+    // title row, stacked "Label: value" lines, two equal buttons at the bottom
+    if (opts.minimal) {
+      return '' +
+        '<article class="mission minimal ' + m.priority + '" data-id="' + m.id + '">' +
+          '<div class="band" aria-hidden="true"></div>' +
+          '<div class="body">' +
+            '<div class="head"><h3 class="type">' + SS.icon(t.icon) + t.label + "</h3>" + SS.priorityChip(m.priority) + "</div>" +
+            '<dl class="facts-v">' +
+              "<div><dt>People</dt><dd>" + (m.people + (m.peoplePlus ? "+" : "")) + "</dd></div>" +
+              "<div><dt>Location</dt><dd>" + SS.esc(m.area) + "</dd></div>" +
+              "<div><dt>Distance</dt><dd>" + m.distanceKm + " km</dd></div>" +
+            "</dl>" +
+            '<div class="actions-v">' +
+              '<button class="btn btn-filled" data-accept="' + m.id + '">Accept</button>' +
+              '<a class="btn btn-outlined" href="' + href + '">View details</a>' +
+            "</div>" +
+          "</div>" +
+        "</article>";
+    }
+
+    var actions = "";
+    if (m.state === "available") {
+      actions = '<button class="btn btn-filled" data-accept="' + m.id + '">' + SS.icon("check") + "Accept</button>" +
+                '<a class="btn btn-text" href="' + ROOT + "screens/mission-details.html?id=" + m.id + '">Details</a>';
+    } else if (m.state === "active") {
+      actions = '<a class="btn btn-filled" href="' + ROOT + "screens/mission-details.html?id=" + m.id + '">Open mission</a>';
+    } else {
+      actions = '<a class="btn btn-text" href="' + ROOT + "screens/mission-details.html?id=" + m.id + '">View report</a>';
+    }
+    return '' +
+      '<article class="mission ' + m.priority + '" data-id="' + m.id + '">' +
+        '<div class="band" aria-hidden="true"></div>' +
+        '<div class="body">' +
+          '<div class="head">' +
+            '<h3 class="type">' + SS.icon(t.icon) + t.label + "</h3>" +
+            SS.priorityChip(m.priority) +
+            (opts.status ? SS.statusChip(m) : "") +
+          "</div>" +
+          '<div class="facts">' +
+            '<span class="fact">' + SS.icon("group") + "<b>" + people + "</b>" + (m.vulnerable ? '<span class="muted">· ' + SS.esc(m.vulnerable) + "</span>" : "") + "</span>" +
+            '<span class="fact">' + SS.icon("location_on") + SS.esc(m.area) + "</span>" +
+            '<span class="fact">' + SS.icon("apartment") + SS.esc(m.landmark) + "</span>" +
+            '<span class="fact">' + SS.icon("near_me") + m.distanceKm + " km</span>" +
+            '<span class="fact">' + SS.icon("schedule") + (m.completedLabel || SS.ago(m.reportedMin)) + "</span>" +
+          "</div>" +
+          (opts.compact ? "" : '<p class="note">' + SS.esc(m.note) + "</p>") +
+          '<div class="foot"><span class="coords mono">' + SS.coords(m.lat, m.lng) + " · " + m.id + "</span>" + actions + "</div>" +
+        "</div>" +
+      "</article>";
+  };
+
+  // ---------- Stepper ----------
+  SS.stepper = function (m) {
+    return '<ol class="stepper" aria-label="Mission progress">' + D.stages.map(function (name, i) {
+      var cls = i < m.stage || (m.stage === 3 && i === 3) ? "done" : i === m.stage ? "current" : "";
+      var time = (m.times && m.times[i]) || (cls === "current" ? "Now" : "—");
+      return '<li class="step ' + cls + '"' + (cls === "current" ? ' aria-current="step"' : "") + '>' +
+        '<span class="dot">' + (cls === "done" ? SS.icon("check", "sm") : i + 1) + "</span>" +
+        '<span class="name">' + name + "</span><span class=\"time\">" + time + "</span></li>";
+    }).join("") + "</ol>";
+  };
+
+  // ---------- Snackbar ----------
+  var snackTimer;
+  SS.snackbar = function (msg, actionLabel, onAction) {
+    var el = document.getElementById("snackbar");
+    el.innerHTML = '<span>' + SS.esc(msg) + "</span>" + (actionLabel ? '<button class="btn btn-text">' + SS.esc(actionLabel) + "</button>" : "");
+    if (actionLabel) el.querySelector("button").onclick = function () { el.classList.remove("open"); onAction && onAction(); };
+    el.classList.add("open");
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(function () { el.classList.remove("open"); }, 5000);
+  };
+
+  // ---------- Dialog ----------
+  var lastFocus;
+  SS.dialog = function (html, cls) {
+    var scrim = document.getElementById("scrim");
+    lastFocus = document.activeElement;
+    scrim.innerHTML = '<div class="dialog ' + (cls || "") + '" role="dialog" aria-modal="true">' + html + "</div>";
+    requestAnimationFrame(function () { scrim.classList.add("open"); });
+    var first = scrim.querySelector("[autofocus], button, input, textarea, select");
+    if (first) setTimeout(function () { first.focus(); }, 50);
+    scrim.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", SS.closeDialog); });
+    return scrim.querySelector(".dialog");
+  };
+  SS.closeDialog = function () {
+    var scrim = document.getElementById("scrim");
+    scrim.classList.remove("open");
+    setTimeout(function () { if (!scrim.classList.contains("open")) scrim.innerHTML = ""; }, 300);
+    if (lastFocus) lastFocus.focus();
+  };
+
+  // ---------- Filter chip menus ----------
+  SS.filterMenu = function (wrap, onChange) {
+    var chip = wrap.querySelector(".chip");
+    var menu = wrap.querySelector(".menu");
+    var base = chip.getAttribute("data-label");
+    chip.addEventListener("click", function (e) {
+      e.stopPropagation();
+      document.querySelectorAll(".menu.open").forEach(function (m) { if (m !== menu) m.classList.remove("open"); });
+      menu.classList.toggle("open");
+    });
+    menu.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      e.stopPropagation();
+      b.setAttribute("aria-checked", b.getAttribute("aria-checked") === "true" ? "false" : "true");
+      var on = [].slice.call(menu.querySelectorAll('[aria-checked="true"]')).map(function (x) { return x.dataset.value; });
+      chip.classList.toggle("selected", on.length > 0);
+      chip.querySelector(".lbl").textContent = on.length ? base + " · " + on.length : base;
+      onChange(on);
+    });
+  };
+  document.addEventListener("click", function () { document.querySelectorAll(".menu.open").forEach(function (m) { m.classList.remove("open"); }); });
+
+  // ---------- SOS (press and hold 2 s, audit C1) ----------
+  var HOLD_MS = 2000;
+  function bindSos(btn) {
+    var start = 0, raf = 0, fired = false;
+    function tick() {
+      var p = Math.min(1, (performance.now() - start) / HOLD_MS);
+      btn.style.setProperty("--progress", p);
+      if (p >= 1) { fired = true; stop(); sendSos(); return; }
+      raf = requestAnimationFrame(tick);
+    }
+    function begin(e) { if (e && e.repeat) return; e && e.preventDefault(); fired = false; start = performance.now(); btn.classList.add("holding"); raf = requestAnimationFrame(tick); }
+    function stop() { cancelAnimationFrame(raf); btn.classList.remove("holding"); btn.style.setProperty("--progress", 0); }
+    function end() {
+      var held = performance.now() - start;
+      stop();
+      if (!fired && held < HOLD_MS) SS.snackbar("Press and hold SOS for 2 seconds to send");
+    }
+    btn.addEventListener("pointerdown", begin);
+    btn.addEventListener("pointerup", end);
+    btn.addEventListener("pointerleave", function () { if (btn.classList.contains("holding")) stop(); });
+    btn.addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") begin(e); });
+    btn.addEventListener("keyup", function (e) { if (e.key === " " || e.key === "Enter") end(); });
+    btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  }
+
+  function sendSos() {
+    var r = D.responder, now = new Date();
+    var time = now.toTimeString().slice(0, 5);
+    var dlg = SS.dialog(
+      '<div class="hero-icon" style="background:var(--md-sys-color-error);color:var(--md-sys-color-on-error)">' + SS.icon("sos", "fill") + "</div>" +
+      "<h2>SOS sent</h2>" +
+      '<p class="supporting">Your location is being shared live with command until you cancel.</p>' +
+      '<dl class="receipt">' +
+        "<div><dt>Case ID</dt><dd class=\"mono\" style=\"margin:0\">SOS-2026-0042</dd></div>" +
+        "<div><dt>Location</dt><dd style=\"margin:0\" class=\"mono\">" + SS.coords(r.location.lat, r.location.lng) + " ±" + r.location.accuracy + " m</dd></div>" +
+        "<div><dt>Sent</dt><dd style=\"margin:0\">" + time + "</dd></div>" +
+        '<div><dt>Command</dt><dd style="margin:0" id="sos-ack"><span class="status active">Notifying…</span></dd></div>' +
+      "</dl>" +
+      '<div class="actions">' +
+        '<button class="btn btn-text" style="color:var(--md-sys-color-error);margin-right:auto" id="sos-cancel">Cancel — false alarm</button>' +
+        '<button class="btn btn-outlined" data-close>Minimise</button>' +
+        '<a class="btn btn-filled" href="tel:' + D.command.phone.replace(/\s/g, "") + '">' + SS.icon("call") + "Call command</a>" +
+      "</div>", "center");
+    setTimeout(function () {
+      var ack = document.getElementById("sos-ack");
+      if (ack) ack.innerHTML = '<span class="status done">Acknowledged · ' + SS.esc(D.command.officer) + "</span>";
+    }, 2200);
+    dlg.querySelector("#sos-cancel").addEventListener("click", function () {
+      SS.dialog(
+        "<h2>Cancel SOS?</h2>" +
+        '<p class="supporting">Command will be told this was a false alarm and live location sharing will stop.</p>' +
+        '<div class="actions"><button class="btn btn-text" id="keep">Keep SOS active</button><button class="btn btn-error" id="confirm-cancel">Cancel SOS</button></div>');
+      document.getElementById("keep").onclick = sendSos;
+      document.getElementById("confirm-cancel").onclick = function () { SS.closeDialog(); SS.snackbar("SOS cancelled. Command notified."); };
+    });
+  }
+
+  // ---------- Availability (one switch, in the top bar) ----------
+  var AVAIL_KEY = "ss-available";
+  function getAvail() { try { return localStorage.getItem(AVAIL_KEY) !== "0"; } catch (e) { return true; } }
+  function setAvail(v) { try { localStorage.setItem(AVAIL_KEY, v ? "1" : "0"); } catch (e) {} }
+  SS.isAvailable = getAvail;
+
+  // ---------- Shell ----------
+  function buildShell() {
+    var body = document.body;
+    var page = body.dataset.page, title = body.dataset.title || "", back = body.dataset.back;
+    var main = document.getElementById("page");
+    main.classList.add("content");
+
+    var rail = '<nav class="rail" aria-label="Main">' +
+      '<a class="rail-logo" href="' + ROOT + 'index.html" title="Safe Sphere prototype index">' + LOGO + "</a>" +
+      '<button class="sos-fab" id="sos" aria-label="SOS. Press and hold for 2 seconds to send"><span class="ring"></span>SOS</button>' +
+      '<span class="sos-label">Hold 2 s</span>' +
+      '<div class="rail-nav">' + NAV.map(function (n) {
+        return '<a class="rail-item' + (n.id === page ? " active" : "") + '" href="' + ROOT + n.href + '"' + (n.id === page ? ' aria-current="page"' : "") + '><span class="pill state">' + SS.icon(n.icon) + "</span>" + n.label + "</a>";
+      }).join("") + "</div>" +
+      '<div class="rail-spacer"></div>' +
+      '<a class="rail-item' + (page === "settings" ? " active" : "") + '" href="' + ROOT + 'screens/coming-soon.html?s=settings"><span class="pill state">' + SS.icon("settings") + "</span>Settings</a>" +
+      "</nav>";
+
+    var avail = getAvail();
+    var top = '<header class="top-bar">' +
+      '<h1 class="title">' + (back ? '<a class="icon-btn" href="' + back + '" aria-label="Back">' + SS.icon("arrow_back") + "</a>" : "") + SS.esc(title) + "</h1>" +
+      '<div class="actions">' +
+        '<span class="sync" id="sync" title="Connection status"><span class="dot"></span><span>Live · synced <b id="sync-s">4</b> s ago</span></span>' +
+        '<label class="switch" title="Receive new mission alerts"><input type="checkbox" id="avail"' + (avail ? " checked" : "") + '><span class="track"><span class="thumb">' + SS.icon("check") + '</span></span><span id="avail-lbl">' + (avail ? "Available" : "Unavailable") + "</span></label>" +
+        '<button class="icon-btn" id="theme" aria-label="Toggle dark mode">' + SS.icon("dark_mode") + "</button>" +
+        '<a class="icon-btn" href="' + ROOT + 'screens/coming-soon.html?s=notifications" aria-label="Notifications, 3 unread">' + SS.icon("notifications") + '<span class="badge">3</span></a>' +
+        '<a class="avatar" href="' + ROOT + 'screens/coming-soon.html?s=profile" aria-label="Profile">' + D.responder.initials + "</a>" +
+      "</div></header>";
+
+    var app = document.createElement("div");
+    app.className = "app";
+    app.innerHTML = rail + '<div class="main">' + top + "</div>";
+    body.insertBefore(app, main);
+    app.querySelector(".main").appendChild(main);
+
+    var extra = document.createElement("div");
+    extra.innerHTML = '<div class="scrim" id="scrim"></div><div class="snackbar" id="snackbar" role="status" aria-live="polite"></div>';
+    while (extra.firstChild) body.appendChild(extra.firstChild);
+
+    document.getElementById("scrim").addEventListener("click", function (e) { if (e.target.id === "scrim") SS.closeDialog(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.getElementById("scrim").classList.contains("open")) SS.closeDialog(); });
+
+    bindSos(document.getElementById("sos"));
+
+    document.getElementById("theme").addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      document.dispatchEvent(new CustomEvent("ss:theme", { detail: next }));
+    });
+
+    document.getElementById("avail").addEventListener("change", function (e) {
+      setAvail(e.target.checked);
+      document.getElementById("avail-lbl").textContent = e.target.checked ? "Available" : "Unavailable";
+      SS.snackbar(e.target.checked ? "You're available. Location sharing is on." : "You won't receive new alerts. Location sharing paused.");
+      document.dispatchEvent(new CustomEvent("ss:availability", { detail: e.target.checked }));
+    });
+
+    // Live sync counter (audit C5: show data freshness)
+    var s = 4;
+    setInterval(function () { s = s >= 15 ? 1 : s + 1; var el = document.getElementById("sync-s"); if (el) el.textContent = s; }, 1000);
+  }
+
+  // ---------- Leaflet map helper ----------
+  SS.map = function (el, opts) {
+    if (!window.L) { el.innerHTML = '<div class="empty">' + SS.icon("map") + "<p>Map needs an internet connection.</p></div>"; return null; }
+    var r = D.responder.location;
+    var map = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([r.lat, r.lng], opts && opts.zoom || 13);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16, attribution: "Tiles &copy; Esri — Esri, HERE, Garmin, &copy; OpenStreetMap contributors"
+    }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(map);
+    function pin(cls, icon) { return L.divIcon({ className: "", html: '<div class="pin ' + cls + '">' + (icon ? SS.icon(icon) : "") + "</div>", iconSize: [28, 28], iconAnchor: cls === "me" ? [9, 9] : cls === "shelter" ? [14, 14] : [4, 28] }); }
+    L.marker([r.lat, r.lng], { icon: pin("me"), title: "You" }).addTo(map).bindTooltip("You");
+    return { map: map, pin: pin };
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", buildShell);
+  else buildShell();
+})();

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planned screen · Safe Sphere</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body>
+<script>
+  var PLANNED = {
+    map:           ["map", "Map", "Sprint 3", "Live alert markers with legend, filters, pinned priority mission, shelters with capacity."],
+    reports:       ["reports", "Reports", "Sprint 4", "Summary, weekly insights with week-over-week change, highlights merged in, feedback."],
+    training:      ["training", "Training", "Sprint 5", "Module library for responders and teams, lesson view, VR drill briefing."],
+    help:          ["help", "Quick help", "Sprint 3", "Request backup, hazard report and field report on the shared form pattern; SOP library."],
+    settings:      ["settings", "Settings", "Sprint 4", "Notification channels, location and availability with safe defaults, account, logs."],
+    notifications: ["", "Notifications", "Sprint 3", "Filterable inbox with inline Acknowledge for command requests."],
+    profile:       ["", "Profile", "Sprint 4", "Personal info, locked verified fields, verification badge."]
+  };
+  var key = new URLSearchParams(location.search).get("s");
+  var P = PLANNED[key] || ["", "Planned screen", "Later sprint", "This screen is part of the redesign plan."];
+  document.body.dataset.page = P[0];
+  document.body.dataset.title = P[1];
+</script>
+<main id="page">
+  <section class="card empty" style="margin-top:var(--space-10)">
+    <span class="icon">construction</span>
+    <h3 id="h"></h3>
+    <p id="p"></p>
+    <a class="btn btn-tonal" href="../index.html">Back to prototype index</a>
+  </section>
+</main>
+<script>
+  document.getElementById("h").textContent = P[1] + " · " + P[2];
+  document.getElementById("p").textContent = P[3];
+</script>
+</body>
+</html>

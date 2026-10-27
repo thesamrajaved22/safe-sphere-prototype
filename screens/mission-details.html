@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission details · Safe Sphere</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  .header { display: grid; gap: var(--space-5); }
+  .capacity { height: 4px; border-radius: 2px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; margin-top: 6px; }
+  .capacity span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 2px; }
+  .capacity.low span { background: var(--md-ext-color-warning); }
+  .shelter.full { opacity: .6; }
+  .log .lead { width: 32px; height: 32px; }
+  .log .lead .icon { font-size: 18px; }
+  .chip-select .chip[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); box-shadow: none; }
+  #map-card.flash { box-shadow: 0 0 0 3px var(--md-sys-color-primary); transition: box-shadow .3s; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="missions" data-title="Mission details" data-back="missions.html">
+<main id="page">
+  <section class="card header" id="header"></section>
+
+  <div class="grid-main">
+    <div class="stack">
+      <section class="card" aria-labelledby="sit-h">
+        <div class="card-header"><h2 id="sit-h">Situation</h2><span class="body-s muted" id="reported"></span></div>
+        <p class="body-l" id="note" style="margin-bottom:var(--space-3)"></p>
+        <ul class="list" id="facts"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="log-h">
+        <div class="card-header"><h2 id="log-h">Activity</h2></div>
+        <ul class="list log" id="log"></ul>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <section class="card" id="map-card" aria-labelledby="map-h" style="padding-bottom:var(--space-4)">
+        <div class="card-header"><h2 id="map-h">Location</h2>
+          <button class="btn btn-text" id="copy">Copy</button></div>
+        <div class="map" id="map" style="height:260px"></div>
+        <p class="body-s muted mono" id="coords" style="margin-top:var(--space-3)"></p>
+        <p class="body-s muted" style="margin-top:2px">Route is a straight-line guide. Confirm access with command.</p>
+      </section>
+
+      <section class="card" aria-labelledby="sh-h">
+        <div class="card-header"><h2 id="sh-h">Nearest shelters</h2></div>
+        <ul class="list" id="shelters"></ul>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var m = SS.mission(SS.param("id") || "MSN-2025-0123") || SS.mission("MSN-2025-0123");
+  if (m.state === "available") m.stage = -1;
+  m.log = m.log || [{ t: "—", text: "Alert reported", icon: "campaign" }];
+  var t = D.types[m.type];
+  var now = function () { return new Date().toTimeString().slice(0, 5); };
+
+  var NEXT = [
+    { label: "Start route", icon: "near_me", msg: "Marked En route" },
+    { label: "Mark on scene", icon: "pin_drop", msg: "Marked On scene" },
+    { label: "Complete mission", icon: "task_alt", msg: null }
+  ];
+
+  // ----- Header -----
+  function header() {
+    var primary;
+    if (m.state === "available") primary = '<button class="btn btn-filled btn-lg" id="primary">' + SS.icon("check") + 'Accept mission</button>';
+    else if (m.stage >= 3) primary = '<button class="btn btn-tonal btn-lg" id="primary">' + SS.icon("description") + 'Open field report</button>';
+    else primary = '<button class="btn btn-filled btn-lg" id="primary">' + SS.icon(NEXT[m.stage].icon) + NEXT[m.stage].label + '</button>';
+    var live = m.state !== "completed" && m.stage < 3;
+
+    $("#header").innerHTML =
+      '<div class="row">' + SS.priorityChip(m.priority) + '<h2 class="headline-s">' + t.label + ' · ' + m.people + (m.peoplePlus ? "+" : "") + ' people</h2>' + SS.statusChip(m) +
+        '<span class="body-m muted mono" style="margin-left:auto">' + m.id + '</span></div>' +
+      '<p class="body-l muted" style="margin-top:calc(var(--space-3) * -1)">' + SS.icon("location_on", "sm") + ' ' + SS.esc(m.landmark) + ', ' + SS.esc(m.area) + ' · ' + m.distanceKm + ' km away</p>' +
+      (m.state === "available" ? "" : SS.stepper(m)) +
+      '<div class="row">' + primary +
+        (live ? '<button class="btn btn-outlined" id="nav">' + SS.icon("near_me") + 'Navigate</button>' +
+                '<button class="btn btn-tonal" id="backup">' + SS.icon("group_add") + 'Request backup</button>' +
+                '<button class="btn btn-text" id="hazard">' + SS.icon("report") + 'Report hazard</button>' : "") +
+      '</div>';
+
+    $("#primary").onclick = onPrimary;
+    if (live) { $("#nav").onclick = flashMap; $("#backup").onclick = backupForm; $("#hazard").onclick = hazardForm; }
+  }
+
+  function onPrimary() {
+    if (m.state === "available") {
+      m.state = "active"; m.stage = 0; m.times = [now(), null, null, null];
+      m.log.unshift({ t: now(), text: "You accepted the mission", icon: "check_circle" });
+      refresh(); SS.snackbar("Mission accepted. Command notified."); return;
+    }
+    if (m.stage >= 3) { SS.snackbar("Field report screen arrives in Sprint 3."); return; }
+    if (m.stage === 2) { completeDialog(); return; }
+    m.stage++; m.times[m.stage] = now();
+    m.log.unshift({ t: now(), text: "You marked " + D.stages[m.stage], icon: NEXT[m.stage - 1].icon });
+    refresh(); SS.snackbar(NEXT[m.stage - 1].msg + ". Command notified.");
+  }
+
+  // ----- Complete (confirmation required, audit C5) -----
+  function completeDialog() {
+    var opts = D.shelters.filter(function (s) { return s.free > 0; }).map(function (s) { return '<option>' + s.name + ' (' + s.free + ' free)</option>'; }).join("");
+    SS.dialog(
+      '<h2>Complete this mission?</h2>' +
+      '<p class="supporting">Command will close the alert. You can still edit the field report afterwards.</p>' +
+      '<div class="field"><input id="rescued" type="number" min="0" value="' + m.people + '"><label for="rescued">People rescued</label></div>' +
+      '<div class="field"><select id="handover">' + opts + '<option>Medical facility</option><option>Stayed in place</option></select><label for="handover">Handed over to</label></div>' +
+      '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="do-complete">Complete mission</button></div>');
+    $("#do-complete").onclick = function () {
+      var n = $("#rescued").value, h = $("#handover").value;
+      m.stage = 3; m.state = "completed"; m.times[3] = now();
+      m.log.unshift({ t: now(), text: "Completed · " + n + " rescued · handed over to " + h, icon: "task_alt" });
+      SS.closeDialog(); refresh();
+      SS.snackbar("Mission completed. Field report draft created.", "Open report", function () { SS.snackbar("Field report screen arrives in Sprint 3."); });
+    };
+  }
+
+  // ----- Request backup: form pattern + confirmation receipt -----
+  function chipSelect(name, items) {
+    return '<div class="chip-row chip-select" data-name="' + name + '">' + items.map(function (i) {
+      return '<button type="button" class="chip" aria-pressed="false" data-value="' + i[0] + '">' + SS.icon(i[1]) + i[0] + '</button>';
+    }).join("") + '</div>';
+  }
+  function bindChips(root) {
+    root.querySelectorAll(".chip-select .chip").forEach(function (c) {
+      c.onclick = function () { c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"); };
+    });
+  }
+  function picked(root) { return [].slice.call(root.querySelectorAll('.chip[aria-pressed="true"]')).map(function (c) { return c.dataset.value; }); }
+
+  function backupForm() {
+    var dlg = SS.dialog(
+      '<h2>Request backup</h2>' +
+      '<p class="supporting">Sent to ' + D.command.name + ' with this mission and your live location attached.</p>' +
+      '<dl class="receipt"><div><dt>Mission</dt><dd class="mono" style="margin:0">' + m.id + '</dd></div><div><dt>Location</dt><dd class="mono" style="margin:0">' + SS.coords(m.lat, m.lng) + '</dd></div></dl>' +
+      '<div class="stack-sm"><span class="label-l">What do you need?</span>' +
+        chipSelect("need", [["Boat", "directions_boat"], ["Medical team", "medical_services"], ["Ambulance", "ambulance"], ["More responders", "group"], ["Supplies", "inventory_2"]]) + '</div>' +
+      '<div class="field"><textarea id="msg" placeholder="e.g. Water rising fast, need a second boat"></textarea><label for="msg">Message to command (optional)</label></div>' +
+      '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="send">' + SS.icon("send") + 'Send request</button></div>');
+    bindChips(dlg);
+    $("#send").onclick = function () {
+      var need = picked(dlg);
+      if (!need.length) { SS.snackbar("Choose at least one thing you need."); return; }
+      m.log.unshift({ t: now(), text: "Backup requested · " + need.join(", "), icon: "group_add" });
+      receipt("Backup requested", "group_add", [["Reference", '<span class="mono">BKP-2026-0318</span>'], ["Requested", need.join(", ")], ["Sent to", D.command.name], ["Status", '<span class="status active">Awaiting acknowledgement</span>']]);
+      refresh();
+    };
+  }
+
+  function hazardForm() {
+    var dlg = SS.dialog(
+      '<h2>Report a hazard</h2>' +
+      '<p class="supporting">Pinned at your current location. It will appear on every responder\'s map once command verifies it.</p>' +
+      '<div class="stack-sm"><span class="label-l">Hazard type</span>' +
+        chipSelect("hazard", [["Flooded road", "flood"], ["Road blocked", "block"], ["Bridge damaged", "warning"], ["Live wires", "bolt"], ["Strong current", "waves"]]) + '</div>' +
+      '<div class="field"><textarea id="hz" placeholder="e.g. Water knee-deep at the market junction"></textarea><label for="hz">Details (optional)</label></div>' +
+      '<button class="btn btn-outlined" type="button" style="justify-self:start">' + SS.icon("photo_camera") + 'Add photo</button>' +
+      '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="send-hz">Report hazard</button></div>');
+    bindChips(dlg);
+    $("#send-hz").onclick = function () {
+      var hz = picked(dlg);
+      if (!hz.length) { SS.snackbar("Choose a hazard type."); return; }
+      m.log.unshift({ t: now(), text: "Hazard reported · " + hz.join(", "), icon: "report" });
+      receipt("Hazard reported", "report", [["Reference", '<span class="mono">HZD-2026-0091</span>'], ["Type", hz.join(", ")], ["Location", '<span class="mono">' + SS.coords(D.responder.location.lat, D.responder.location.lng) + '</span>'], ["Status", '<span class="status active">Pending verification</span>']]);
+      refresh();
+    };
+  }
+
+  // Confirmation template (audit M8): what was sent, reference, status, next step
+  function receipt(title, icon, rows) {
+    SS.dialog(
+      '<div class="hero-icon" style="background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)">' + SS.icon(icon) + '</div>' +
+      '<h2>' + title + '</h2>' +
+      '<dl class="receipt">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd style="margin:0">' + r[1] + '</dd></div>'; }).join("") + '</dl>' +
+      '<div class="actions"><button class="btn btn-filled" data-close>Back to mission</button></div>', "center");
+  }
+
+  // ----- Body -----
+  function body() {
+    $("#reported").textContent = "Reported " + SS.ago(m.reportedMin);
+    $("#note").textContent = m.note;
+    var facts = [
+      ["group", "People", m.people + (m.peoplePlus ? "+" : "") + (m.vulnerable ? " · " + m.vulnerable : "")],
+      ["apartment", "Landmark", m.landmark]
+    ];
+    if (m.access) facts.push(["route", "Access", m.access]);
+    $("#facts").innerHTML = facts.map(function (f) {
+      return '<li class="list-item"><span class="lead">' + SS.icon(f[0]) + '</span><span class="text"><span class="over">' + f[1] + '</span><span class="primary">' + SS.esc(f[2]) + '</span></span></li>';
+    }).join("") + (m.reporter ?
+      '<li class="list-item"><span class="lead">' + SS.icon("person") + '</span><span class="text"><span class="over">Reported by</span><span class="primary">' + SS.esc(m.reporter.name) + '</span><span class="secondary mono">' + m.reporter.phone + '</span></span>' +
+      '<a class="icon-btn" href="tel:' + m.reporter.phone.replace(/\s/g, "") + '" aria-label="Call reporter">' + SS.icon("call") + '</a></li>' : "");
+
+    $("#log").innerHTML = m.log.map(function (l) {
+      return '<li class="list-item"><span class="lead">' + SS.icon(l.icon) + '</span><span class="text"><span class="primary body-m">' + SS.esc(l.text) + '</span></span><span class="body-s muted mono">' + l.t + '</span></li>';
+    }).join("");
+
+    $("#coords").textContent = SS.coords(m.lat, m.lng) + " · ±10 m";
+    $("#shelters").innerHTML = D.shelters.map(function (s) {
+      var pct = Math.round((s.cap - s.free) / s.cap * 100), full = s.free === 0;
+      return '<li class="list-item shelter' + (full ? " full" : "") + '"><span class="lead">' + SS.icon("home") + '</span>' +
+        '<span class="text"><span class="primary">' + s.id + ' · ' + s.name + '</span>' +
+        '<span class="secondary">' + (full ? "Full · " : s.free + " of " + s.cap + " free · ") + s.km + ' km · ' + s.access + '</span>' +
+        '<span class="capacity' + (s.free / s.cap < .15 ? " low" : "") + '"><span style="width:' + pct + '%"></span></span>' +
+        '<span class="body-s muted">Updated ' + s.updated + '</span></span>' +
+        (full ? '<span class="status neutral">Full</span>' : '<button class="icon-btn" aria-label="Route to ' + s.name + '">' + SS.icon("directions") + '</button>') + '</li>';
+    }).join("");
+  }
+
+  function refresh() { header(); body(); }
+
+  // ----- Map with straight-line route -----
+  function flashMap() {
+    var c = $("#map-card"); c.scrollIntoView({ behavior: "smooth", block: "center" });
+    c.classList.add("flash"); setTimeout(function () { c.classList.remove("flash"); }, 1200);
+  }
+  $("#copy").innerHTML = SS.icon("content_copy") + "Copy";
+  $("#copy").onclick = function () {
+    var txt = m.lat.toFixed(5) + ", " + m.lng.toFixed(5);
+    try { navigator.clipboard.writeText(txt).then(function () { SS.snackbar("Coordinates copied"); }, function () { SS.snackbar(txt); }); }
+    catch (e) { SS.snackbar(txt); }
+  };
+
+  refresh();
+  var mp = SS.map($("#map"), { zoom: 14 });
+  if (mp) {
+    var r = D.responder.location;
+    L.marker([m.lat, m.lng], { icon: mp.pin(m.priority, t.icon) }).addTo(mp.map).bindTooltip(m.landmark);
+    D.shelters.forEach(function (s) { L.marker([s.lat, s.lng], { icon: mp.pin("shelter", "home") }).addTo(mp.map).bindTooltip(s.name); });
+    var line = L.polyline([[r.lat, r.lng], [m.lat, m.lng]], { color: "#1f6b3a", weight: 4, dashArray: "6 8" }).addTo(mp.map);
+    mp.map.fitBounds(line.getBounds(), { padding: [40, 40] });
+  }
+  if (location.hash === "#navigate") setTimeout(flashMap, 400);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foundations · Safe Sphere</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  .fd-section { display: grid; gap: var(--space-4); }
+  .fd-section > header { display: grid; gap: 4px; }
+  .fd-section > header p { max-width: 720px; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-2); }
+  .sw { border-radius: var(--md-sys-shape-corner-medium); padding: var(--space-3); min-height: 84px; display: grid; align-content: space-between; font: var(--md-sys-typescale-label-medium); border: 1px solid var(--md-sys-color-outline-variant); }
+  .sw code { font-family: var(--md-ref-typeface-mono); font-size: 11px; opacity: .85; }
+  .type-row { display: grid; grid-template-columns: 180px 1fr; gap: var(--space-4); align-items: baseline; padding: var(--space-2) 0; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+  .demo-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+  .shape { width: 88px; height: 64px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); display: grid; place-items: center; font: var(--md-sys-typescale-label-medium); }
+  .elev { width: 120px; height: 72px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-lowest); display: grid; place-items: center; font: var(--md-sys-typescale-label-medium); }
+  .sub { font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface-variant); margin-top: var(--space-2); }
+  .rule { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); display: flex; gap: 8px; align-items: flex-start; }
+  .rule .icon { font-size: 18px; color: var(--md-sys-color-primary); }
+  .rule.dont .icon { color: var(--md-sys-color-error); }
+  .toc { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  @media (max-width: 720px) { .type-row { grid-template-columns: 1fr; gap: 0; } }
+  .pin-row { display: flex; gap: 16px; font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); }
+  .pin-row span { display: inline-flex; align-items: center; gap: 6px; }
+  .pin-row i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: var(--md-sys-elevation-1); }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="" data-title="Foundations · Material 3">
+<main id="page">
+
+  <section class="fd-section">
+    <header>
+      <h2 class="headline-m">Safe Sphere foundations</h2>
+      <p class="body-l muted">Material 3 tokens and components for the responder platform. Every screen uses only these parts, so they carry over to mobile without being rebuilt. Use the moon icon in the top bar to check dark mode.</p>
+    </header>
+    <nav class="toc" aria-label="On this page">
+      <a class="chip" href="#color">Colour</a><a class="chip" href="#type">Type</a><a class="chip" href="#shape">Shape &amp; elevation</a>
+      <a class="chip" href="#buttons">Buttons</a><a class="chip" href="#priority">Priority &amp; status</a><a class="chip" href="#mission">Mission card</a>
+      <a class="chip" href="#stepper">Stepper</a><a class="chip" href="#inputs">Inputs</a><a class="chip" href="#patterns">Patterns</a>
+    </nav>
+  </section>
+
+  <!-- Colour -->
+  <section class="fd-section card" id="color">
+    <header>
+      <h2 class="title-l">Colour</h2>
+      <p class="body-m muted">Seeded from the brand green <span class="mono">#005518</span>, sampled from the Final screens. Surfaces are neutral; green is reserved for actions and "safe / done". Red, amber and blue are extended roles used only for meaning.</p>
+    </header>
+    <div class="sub">Core roles</div>
+    <div class="swatches" id="sw-core"></div>
+    <div class="sub">Surfaces</div>
+    <div class="swatches" id="sw-surface"></div>
+    <div class="sub">Extended — meaning only</div>
+    <div class="swatches" id="sw-ext"></div>
+    <div class="stack-sm">
+      <p class="rule">${DO}Use green for primary actions, the active nav item and completed states.</p>
+      <p class="rule dont">${DONT}Don't fill cards or backgrounds with green. It makes "safe" meaningless.</p>
+      <p class="rule dont">${DONT}Never show urgency by colour alone. Always pair it with an icon and a word.</p>
+    </div>
+  </section>
+
+  <!-- Type -->
+  <section class="fd-section card" id="type">
+    <header><h2 class="title-l">Typography</h2><p class="body-m muted">The M3 type scale in Roboto. Body text is 16 px minimum; 12 px is only for metadata. Coordinates and IDs use Roboto Mono so they're easy to read aloud over radio.</p></header>
+    <div id="type-rows"></div>
+  </section>
+
+  <!-- Shape & elevation -->
+  <section class="fd-section card" id="shape">
+    <header><h2 class="title-l">Shape &amp; elevation</h2><p class="body-m muted">Cards use medium (12 px), dialogs extra-large (28 px), buttons and chips full or small. Elevation is used sparingly: SOS, dialogs and hover feedback only.</p></header>
+    <div class="demo-row">
+      <div class="shape" style="border-radius:4px">XS · 4</div><div class="shape" style="border-radius:8px">S · 8</div>
+      <div class="shape" style="border-radius:12px">M · 12</div><div class="shape" style="border-radius:16px">L · 16</div>
+      <div class="shape" style="border-radius:28px">XL · 28</div><div class="shape" style="border-radius:999px">Full</div>
+    </div>
+    <div class="demo-row" style="margin-top:var(--space-3)">
+      <div class="elev" style="border:1px solid var(--md-sys-color-outline-variant)">Level 0</div>
+      <div class="elev" style="box-shadow:var(--md-sys-elevation-1)">Level 1</div>
+      <div class="elev" style="box-shadow:var(--md-sys-elevation-2)">Level 2</div>
+      <div class="elev" style="box-shadow:var(--md-sys-elevation-3)">Level 3</div>
+    </div>
+  </section>
+
+  <!-- Buttons -->
+  <section class="fd-section card" id="buttons">
+    <header><h2 class="title-l">Buttons</h2><p class="body-m muted">One filled button per area: the next step. Tonal for important secondary actions, outlined for alternatives, text for low emphasis. The ↗ icon is reserved for external links.</p></header>
+    <div class="demo-row">
+      <button class="btn btn-filled">Filled</button>
+      <button class="btn btn-tonal">Tonal</button>
+      <button class="btn btn-outlined">Outlined</button>
+      <button class="btn btn-text">Text</button>
+      <button class="btn btn-filled">${ICON_CHECK}Accept</button>
+      <button class="btn btn-filled" disabled>Disabled</button>
+    </div>
+    <div class="demo-row">
+      <button class="btn btn-filled btn-lg">Large · next step</button>
+      <button class="btn btn-error">Destructive</button>
+      <button class="btn btn-error-tonal">Error tonal</button>
+      <button class="icon-btn" aria-label="Icon button">${ICON_MORE}</button>
+    </div>
+    <div class="sub">SOS · navigation rail FAB</div>
+    <div class="demo-row">
+      <p class="body-m muted" style="max-width:560px">Always visible at the top of the rail on every screen. A tap shows a hint; holding it for 2 seconds sends the SOS with your location. Try the live one in the rail.</p>
+    </div>
+  </section>
+
+  <!-- Priority & status -->
+  <section class="fd-section card" id="priority">
+    <header><h2 class="title-l">Priority &amp; status</h2><p class="body-m muted">Priority = how urgent the alert is (colour, icon and word). Status = where the mission is in its lifecycle. Each has its own shape so they're never confused.</p></header>
+    <div class="sub">Priority · weight scale</div>
+    <p class="body-m muted" style="max-width:720px">One red hue that gets lighter as urgency drops: solid → tonal → outlined. Urgency reads from how heavy the pill looks, so it still works in greyscale and for colour-blind users. Amber is kept for mission status, and green for safe or done.</p>
+    <div class="demo-row" id="pri"></div>
+    <div class="pin-row"><span><i style="background:#ba1a1a"></i>Critical pin</span><span><i style="background:#e57373"></i>High pin</span><span><i style="background:#9aa29a"></i>Low pin</span></div>
+    <div class="sub">Status</div>
+    <div class="demo-row">
+      <span class="status new">New alert</span><span class="status active">En route</span><span class="status done">Completed</span><span class="status neutral">Full</span>
+    </div>
+    <div class="sub">Filter chips</div>
+    <div class="demo-row">
+      <button class="chip"><span class="lbl">Urgency</span>${ICON_DROP}</button>
+      <button class="chip selected"><span class="lbl">Alert type · 2</span>${ICON_DROP}</button>
+    </div>
+  </section>
+
+  <!-- Mission card -->
+  <section class="fd-section card" id="mission">
+    <header><h2 class="title-l">Mission card</h2><p class="body-m muted">One component in two densities. The priority pill always sits right after the alert type, with the matching band on the leading edge. Cards stack or wrap; they never run off-screen.</p></header>
+    <div class="sub">Minimal · Home</div>
+    <p class="body-m muted" style="max-width:720px">Vertical format, after the Final PDF card: type and priority, then People, Location and Distance stacked as "Label: value", then Accept and View details as equal-width buttons. On Home they sit in a carousel of the 5 most urgent: 3 per view, dropping to 2 or 1 as space shrinks. Whole cards snap into place, never half-clipped, and arrows with an "x–y of n" counter show there's more.</p>
+    <div class="carousel"><div class="carousel-track" id="mc-min" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Carousel example"></div></div>
+    <div class="sub">Full · Missions list</div>
+    <p class="body-m muted" style="max-width:720px">Adds vulnerable groups, landmark, time reported, situation note, coordinates and the Accept action.</p>
+    <div class="stack" id="mc"></div>
+  </section>
+
+  <!-- Stepper -->
+  <section class="fd-section card" id="stepper">
+    <header><h2 class="title-l">Mission stepper</h2><p class="body-m muted">The single source of mission state, replacing the Rescue button, the "Handled" checkbox and the status dropdown. Every step records a time, so response time can be measured.</p></header>
+    <div class="stack" id="steps"></div>
+  </section>
+
+  <!-- Inputs -->
+  <section class="fd-section card" id="inputs">
+    <header><h2 class="title-l">Inputs</h2><p class="body-m muted">Outlined text fields with persistent labels. Entered values are solid; examples in placeholders are always prefixed "e.g." so they're never mistaken for data.</p></header>
+    <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space-5)">
+      <div class="field"><input id="f1" value="MSN-2025-0123" readonly><label for="f1">Mission ID</label><span class="support">Filled in from your active mission</span></div>
+      <div class="field"><input id="f2" placeholder="e.g. Water rising fast"><label for="f2">Message to command</label></div>
+    </div>
+    <div class="demo-row">
+      <label class="switch"><input type="checkbox" checked><span class="track"><span class="thumb">${ICON_CHECK_SM}</span></span>Share live location</label>
+      <label class="switch"><input type="checkbox"><span class="track"><span class="thumb">${ICON_CHECK_SM}</span></span>Email updates</label>
+    </div>
+    <div class="tabs" role="tablist" style="max-width:520px">
+      <button class="tab" role="tab" aria-selected="true">Active <span class="count">1</span></button>
+      <button class="tab" role="tab" aria-selected="false">Available <span class="count">5</span></button>
+      <button class="tab" role="tab" aria-selected="false">Completed</button>
+    </div>
+  </section>
+
+  <!-- Patterns -->
+  <section class="fd-section card" id="patterns">
+    <header><h2 class="title-l">Patterns</h2><p class="body-m muted">Confirmations always show what was sent, a reference ID, the current status and a way back, never a blank "Thank you" page. Reversible actions use a snackbar with Undo; irreversible ones ask first.</p></header>
+    <div class="demo-row">
+      <button class="btn btn-tonal" id="demo-receipt">Show confirmation</button>
+      <button class="btn btn-tonal" id="demo-confirm">Show confirm dialog</button>
+      <button class="btn btn-tonal" id="demo-snack">Show snackbar</button>
+    </div>
+    <div class="card empty" style="padding:var(--space-6)">
+      ${ICON_EMPTY}<h3>Empty state</h3><p>Say what will appear here and offer the next step.</p>
+    </div>
+  </section>
+
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+
+  // Replace inline icon placeholders
+  var main = $("#page");
+  main.innerHTML = main.innerHTML
+    .replace(/\$\{DO\}/g, SS.icon("check_circle"))
+    .replace(/\$\{DONT\}/g, SS.icon("cancel"))
+    .replace(/\$\{ICON_CHECK\}/g, SS.icon("check"))
+    .replace(/\$\{ICON_CHECK_SM\}/g, SS.icon("check"))
+    .replace(/\$\{ICON_MORE\}/g, SS.icon("more_vert"))
+    .replace(/\$\{ICON_DROP\}/g, SS.icon("arrow_drop_down", "trail"))
+    .replace(/\$\{ICON_EMPTY\}/g, SS.icon("inbox"));
+
+  // Colour swatches read live from tokens so they follow the theme
+  var groups = {
+    "sw-core": [["primary", "on-primary"], ["on-primary", "primary"], ["primary-container", "on-primary-container"], ["secondary-container", "on-secondary-container"], ["tertiary", "on-tertiary"], ["error", "on-error"], ["error-container", "on-error-container"], ["outline", "surface"], ["outline-variant", "on-surface"]],
+    "sw-surface": [["surface", "on-surface"], ["surface-container-lowest", "on-surface"], ["surface-container-low", "on-surface"], ["surface-container", "on-surface"], ["surface-container-high", "on-surface"], ["surface-container-highest", "on-surface"], ["on-surface", "surface"], ["on-surface-variant", "surface"], ["inverse-surface", "inverse-on-surface"]],
+    "sw-ext": [["warning", "on-warning", 1], ["warning-container", "on-warning-container", 1], ["info", "on-info", 1], ["info-container", "on-info-container", 1]]
+  };
+  function paint() {
+    var cs = getComputedStyle(document.documentElement);
+    Object.keys(groups).forEach(function (id) {
+      $("#" + id).innerHTML = groups[id].map(function (g) {
+        var pre = g[2] ? "--md-ext-color-" : "--md-sys-color-";
+        var hex = cs.getPropertyValue(pre + g[0]).trim();
+        return '<div class="sw" style="background:var(' + pre + g[0] + ');color:var(' + pre + g[1] + ')"><span>' + g[0] + '</span><code>' + hex + '</code></div>';
+      }).join("");
+    });
+  }
+  paint();
+  document.addEventListener("ss:theme", paint);
+
+  // Type scale
+  $("#type-rows").innerHTML = [
+    ["display-s", "Display S · 36/44"], ["headline-m", "Headline M · 28/36"], ["headline-s", "Headline S · 24/32"],
+    ["title-l", "Title L · 22/28"], ["title-m", "Title M · 16/24 · 500"], ["body-l", "Body L · 16/24"],
+    ["body-m", "Body M · 14/20"], ["label-l", "Label L · 14/20 · 500"], ["body-s", "Body S · 12/16"]
+  ].map(function (r) {
+    return '<div class="type-row"><span class="label-m muted">' + r[1] + '</span><span class="' + r[0] + '">Medical help · 14 people</span></div>';
+  }).join("") + '<div class="type-row"><span class="label-m muted">Mono · coordinates</span><span class="mono body-l">26.9312° N, 81.1834° E</span></div>';
+
+  // Priority
+  $("#pri").innerHTML = ["critical", "high", "low"].map(SS.priorityChip).join("");
+
+
+  // Mission cards
+  $("#mc-min").innerHTML = ["ALT-2025-0451", "ALT-2025-0452", "ALT-2025-0454"].map(function (id) {
+    return SS.missionCard(SS.mission(id), { minimal: true });
+  }).join("");
+  $("#mc").innerHTML =
+    SS.missionCard(SS.mission("ALT-2025-0451")) +
+    SS.missionCard(SS.mission("ALT-2025-0452")) +
+    SS.missionCard(SS.mission("MSN-2025-0119"), { status: true, compact: true });
+
+  // Stepper states
+  var base = SS.mission("MSN-2025-0123");
+  $("#steps").innerHTML = [0, 1, 2, 3].map(function (s) {
+    var m = Object.assign({}, base, { stage: s, times: ["14:02", s > 0 ? "14:05" : null, s > 1 ? "14:19" : null, s > 2 ? "14:47" : null] });
+    return '<div>' + SS.stepper(m) + '</div>';
+  }).join('<hr class="divider">');
+
+  // Pattern demos
+  $("#demo-receipt").onclick = function () {
+    SS.dialog('<div class="hero-icon" style="background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)">' + SS.icon("group_add") + '</div>' +
+      '<h2>Backup requested</h2><dl class="receipt"><div><dt>Reference</dt><dd class="mono" style="margin:0">BKP-2026-0318</dd></div><div><dt>Requested</dt><dd style="margin:0">Boat, Medical team</dd></div><div><dt>Status</dt><dd style="margin:0"><span class="status active">Awaiting acknowledgement</span></dd></div></dl>' +
+      '<div class="actions"><button class="btn btn-filled" data-close>Back to mission</button></div>', "center");
+  };
+  $("#demo-confirm").onclick = function () {
+    SS.dialog('<h2>Complete this mission?</h2><p class="supporting">Command will close the alert. You can still edit the field report afterwards.</p><div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" data-close>Complete mission</button></div>');
+  };
+  $("#demo-snack").onclick = function () { SS.snackbar("Accepted ALT-2025-0451. Command notified.", "Undo", function () {}); };
+});
+</script>
+</body>
+</html>
