@@ -24,7 +24,8 @@
     { id: "map",      label: "Map",        icon: "map",           href: "screens/coming-soon.html?s=map" },
     { id: "reports",  label: "Reports",    icon: "bar_chart",     href: "screens/coming-soon.html?s=reports" },
     { id: "training", label: "Training",   icon: "school",        href: "screens/coming-soon.html?s=training" },
-    { id: "help",     label: "Quick help", icon: "support",       href: "screens/coming-soon.html?s=help" }
+    { id: "help",     label: "Quick help", icon: "support",       href: "screens/coming-soon.html?s=help" },
+    { id: "settings", label: "Settings",   icon: "settings",      href: "screens/coming-soon.html?s=settings" }
   ];
 
   var LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="3"/><circle cx="20" cy="14" r="4" fill="var(--md-sys-color-primary)"/><path d="M8 25c4-3 8-3 12 0s8 3 12 0" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="3" stroke-linecap="round"/></svg>';
@@ -72,6 +73,7 @@
               "<div><dt>People</dt><dd>" + (m.people + (m.peoplePlus ? "+" : "")) + "</dd></div>" +
               "<div><dt>Location</dt><dd>" + SS.esc(m.area) + "</dd></div>" +
               "<div><dt>Distance</dt><dd>" + m.distanceKm + " km</dd></div>" +
+              "<div><dt>Reported</dt><dd>" + SS.ago(m.reportedMin) + "</dd></div>" +
             "</dl>" +
             '<div class="actions-v">' +
               '<button class="btn btn-filled" data-accept="' + m.id + '">Accept</button>' +
@@ -247,13 +249,12 @@
 
     var rail = '<nav class="rail" aria-label="Main">' +
       '<a class="rail-logo" href="' + ROOT + 'index.html" title="Safe Sphere prototype index">' + LOGO + "</a>" +
-      '<button class="sos-fab" id="sos" aria-label="SOS. Press and hold for 2 seconds to send"><span class="ring"></span>SOS</button>' +
-      '<span class="sos-label">Hold 2 s</span>' +
       '<div class="rail-nav">' + NAV.map(function (n) {
         return '<a class="rail-item' + (n.id === page ? " active" : "") + '" href="' + ROOT + n.href + '"' + (n.id === page ? ' aria-current="page"' : "") + '><span class="pill state">' + SS.icon(n.icon) + "</span>" + n.label + "</a>";
       }).join("") + "</div>" +
       '<div class="rail-spacer"></div>' +
-      '<a class="rail-item' + (page === "settings" ? " active" : "") + '" href="' + ROOT + 'screens/coming-soon.html?s=settings"><span class="pill state">' + SS.icon("settings") + "</span>Settings</a>" +
+      '<button class="sos-fab" id="sos" aria-label="SOS. Press and hold for 2 seconds to send"><span class="ring"></span>SOS</button>' +
+      '<span class="sos-label">Hold 2 s</span>' +
       "</nav>";
 
     var avail = getAvail();
@@ -305,11 +306,33 @@
   SS.map = function (el, opts) {
     if (!window.L) { el.innerHTML = '<div class="empty">' + SS.icon("map") + "<p>Map needs an internet connection.</p></div>"; return null; }
     var r = D.responder.location;
-    var map = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([r.lat, r.lng], opts && opts.zoom || 13);
+    var map = L.map(el, { zoomControl: false, attributionControl: false, scrollWheelZoom: false }).setView([r.lat, r.lng], opts && opts.zoom || 13);
+    L.control.zoom({ position: "bottomright" }).addTo(map);   // top-left is kept free for map chips
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16, attribution: "Tiles &copy; Esri — Esri, HERE, Garmin, &copy; OpenStreetMap contributors"
     }).addTo(map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(map);
+
+    // Credits sit behind a small ⓘ button. Esri and OpenStreetMap terms still require them, so they must stay reachable.
+    var Credit = L.Control.extend({
+      options: { position: "bottomleft" },
+      onAdd: function (mp) {
+        var box = L.DomUtil.create("div", "map-credit");
+        box.innerHTML =
+          '<button type="button" class="map-credit-btn" aria-label="Map credits" aria-expanded="false">' + SS.icon("info") + "</button>" +
+          '<div class="map-credit-pop" role="note" hidden>' +
+            '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> · Tiles &copy; Esri — Esri, HERE, Garmin, &copy; ' +
+            '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>';
+        var btn = box.firstChild, pop = box.lastChild;
+        function set(open) { pop.hidden = !open; btn.setAttribute("aria-expanded", open); }
+        btn.addEventListener("click", function () { set(pop.hidden); });
+        mp.on("click movestart", function () { set(false); });
+        box.addEventListener("keydown", function (e) { if (e.key === "Escape") { set(false); btn.focus(); } });
+        L.DomEvent.disableClickPropagation(box);
+        return box;
+      }
+    });
+    new Credit().addTo(map);
     function pin(cls, icon) { return L.divIcon({ className: "", html: '<div class="pin ' + cls + '">' + (icon ? SS.icon(icon) : "") + "</div>", iconSize: [28, 28], iconAnchor: cls === "me" ? [9, 9] : cls === "shelter" ? [14, 14] : [4, 28] }); }
     L.marker([r.lat, r.lng], { icon: pin("me"), title: "You" }).addTo(map).bindTooltip("You");
     return { map: map, pin: pin };

@@ -108,7 +108,7 @@
     </div>
     <div class="sub">SOS · navigation rail FAB</div>
     <div class="demo-row">
-      <p class="body-m muted" style="max-width:560px">Always visible at the top of the rail on every screen. A tap shows a hint; holding it for 2 seconds sends the SOS with your location. Try the live one in the rail.</p>
+      <p class="body-m muted" style="max-width:560px">Always visible at the bottom of the rail on every screen, set apart from the navigation items. A tap shows a hint; holding it for 2 seconds sends the SOS with your location. Try the live one in the rail.</p>
     </div>
   </section>
 
@@ -134,7 +134,7 @@
   <section class="fd-section card" id="mission">
     <header><h2 class="title-l">Mission card</h2><p class="body-m muted">One component in two densities. The priority pill always sits right after the alert type, with the matching band on the leading edge. Cards stack or wrap; they never run off-screen.</p></header>
     <div class="sub">Minimal · Home</div>
-    <p class="body-m muted" style="max-width:720px">Vertical format, after the Final PDF card: type and priority, then People, Location and Distance stacked as "Label: value", then Accept and View details as equal-width buttons. On Home they sit in a carousel of the 5 most urgent: 3 per view, dropping to 2 or 1 as space shrinks. Whole cards snap into place, never half-clipped, and arrows with an "x–y of n" counter show there's more.</p>
+    <p class="body-m muted" style="max-width:720px">Vertical format, after the Final PDF card: type and priority, then People, Location, Distance and Reported stacked as "Label: value", then Accept and View details as equal-width buttons. Hovering a card highlights its pin on the Home map; clicking a pin scrolls to its card. On Home they sit in a carousel of the 5 most urgent: 3 per view, dropping to 2 or 1 as space shrinks. Whole cards snap into place, never half-clipped, and arrows with an "x–y of n" counter show there's more.</p>
     <div class="carousel"><div class="carousel-track" id="mc-min" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Carousel example"></div></div>
     <div class="sub">Full · Missions list</div>
     <p class="body-m muted" style="max-width:720px">Adds vulnerable groups, landmark, time reported, situation note, coordinates and the Accept action.</p>
@@ -172,6 +172,20 @@
       <button class="btn btn-tonal" id="demo-receipt">Show confirmation</button>
       <button class="btn btn-tonal" id="demo-confirm">Show confirm dialog</button>
       <button class="btn btn-tonal" id="demo-snack">Show snackbar</button>
+    </div>
+    <div class="sub">Map credit</div>
+    <p class="body-m muted" style="max-width:720px">Every map keeps its provider credit (Esri and OpenStreetMap terms require it) behind a small ⓘ button in the bottom-left corner. It opens on click and closes on map move, outside click or Esc. Never remove it.</p>
+    <div class="map-credit" id="credit-demo" style="width:232px;height:96px;margin-top:40px">
+      <button type="button" class="map-credit-btn" aria-label="Map credits" aria-expanded="false"><span class="icon" aria-hidden="true">info</span></button>
+      <div class="map-credit-pop" role="note" hidden><a href="https://leafletjs.com" target="_blank" rel="noopener" style="color:var(--md-sys-color-primary)">Leaflet</a> · Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors</div>
+    </div>
+    <div class="sub">Message list · From command (Home)</div>
+    <p class="body-m muted" style="max-width:720px">Two messages at most, one line each. Warnings use a filled red icon, updates a blue one. "All messages" opens Notifications.</p>
+    <div class="card" style="max-width:380px">
+      <ul class="msg-list">
+        <li><span class="icon warn">warning</span><span class="text">Avoid Karkari bridge — water over the deck</span><time>4 min</time></li>
+        <li><span class="icon info">campaign</span><span class="text">Boat team B reaches Sarwa by 15:10</span><time>12 min</time></li>
+      </ul>
     </div>
     <div class="card empty" style="padding:var(--space-6)">
       ${ICON_EMPTY}<h3>Empty state</h3><p>Say what will appear here and offer the next step.</p>
@@ -252,6 +266,10 @@ document.addEventListener("DOMContentLoaded", function () {
   $("#demo-confirm").onclick = function () {
     SS.dialog('<h2>Complete this mission?</h2><p class="supporting">Command will close the alert. You can still edit the field report afterwards.</p><div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" data-close>Complete mission</button></div>');
   };
+  (function () {
+    var box = $("#credit-demo"), btn = box.querySelector("button"), pop = box.querySelector(".map-credit-pop");
+    btn.onclick = function () { pop.hidden = !pop.hidden; btn.setAttribute("aria-expanded", !pop.hidden); };
+  })();
   $("#demo-snack").onclick = function () { SS.snackbar("Accepted ALT-2025-0451. Command notified.", "Undo", function () {}); };
 });
 </script>

@@ -22,8 +22,15 @@ window.SS_DATA = {
     alerts: 12, accepted: 6, rescued: 5,
     responseMin: 17, responseDeltaMin: -3,
     zones: 4, fieldTime: "2 h 10 m", streakDays: 3,
-    updated: "Updated 1 min ago"
+    updated: "Updated 1 min ago",
+    // change vs. yesterday (response time has its own field above)
+    deltas: { alerts: 3, accepted: 1, rescued: 2, zones: 0, fieldMin: 25 }
   },
+
+  commandMessages: [
+    { kind: "warn", text: "Avoid Karkari bridge — water over the deck", min: 4, from: "Anand Verma" },
+    { kind: "info", text: "Boat team B reaches Sarwa by 15:10", min: 12, from: "Anand Verma" }
+  ],
 
   types: {
     medical:    { label: "Medical help", icon: "medical_services" },
@@ -42,7 +49,7 @@ window.SS_DATA = {
 
   missions: [
     {
-      id: "MSN-2025-0123", state: "active", stage: 1,
+      id: "MSN-2025-0123", state: "active", stage: 1, etaMin: 6,
       type: "medical", priority: "critical",
       people: 14, vulnerable: "4 elderly",
       area: "Baitherkhana, Gauzganj", landmark: "St Mary's High School",
@@ -116,6 +123,12 @@ window.SS_DATA = {
       note: "Family of eight moved to Civic Sports Centre.",
       completedLabel: "23 Oct · 8 rescued"
     }
+  ],
+
+  // Flood extent (mock) — shown by "View flood map" on Home
+  floodZones: [
+    { name: "Ghaghra overflow · north", level: "Severe", points: [[26.975, 81.150], [26.968, 81.200], [26.958, 81.240], [26.948, 81.238], [26.952, 81.195], [26.958, 81.150]] },
+    { name: "Low-lying wards · south-east", level: "Moderate", points: [[26.912, 81.215], [26.906, 81.252], [26.894, 81.250], [26.897, 81.218]] }
   ],
 
   shelters: [
