@@ -74,7 +74,7 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
-  var active = D.missions.filter(function (m) { return m.state === "active"; })[0];
+  var active = SS.activeMissions()[0];
   var group = active ? active.people : 0;
   var f = { fits: false, stepFree: false }, sortBy = "km", open = {};
   var DROP_KEY = "ss-dropoff";

@@ -29,6 +29,11 @@
   .active-strip .prog { display: grid; gap: 6px; font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
   .active-strip .prog b { font-weight: 500; color: var(--md-sys-color-on-surface); }
   .active-strip .acts { display: flex; align-items: center; gap: var(--space-1); }
+  .active-strip { min-height: 64px; }   /* same height with or without a mission */
+  .active-strip .what .sub { display: flex; gap: var(--space-2); }
+  .active-strip .what .sub .area { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .active-strip .what .sub a { flex: none; color: var(--md-sys-color-primary); font-weight: 500; text-decoration: none; }
+  .active-strip .what .sub a:hover { text-decoration: underline; }
   .bar-linear { height: 4px; border-radius: 2px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; }
   .bar-linear span { display: block; height: 100%; border-radius: 2px; background: var(--md-sys-color-primary); transition: width var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-standard); }
 
@@ -152,7 +157,7 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
-  var active = D.missions.filter(function (m) { return m.state === "active"; })[0];
+  var active;   // the mission shown in the strip: SS.activeMissions()[0]
   var alerts = D.missions.filter(function (m) { return m.state === "available"; });
   var filters = { priority: [], type: [], distance: [] };
   var markers = {}, mapRef = null;
@@ -161,6 +166,12 @@ document.addEventListener("DOMContentLoaded", function () {
   // ----- Active mission: progress + ETA, button named after the next step -----
   var NEXT = [["Start route", "near_me"], ["Mark on scene", "pin_drop"], ["Complete mission", "task_alt"]];
   function renderActive() {
+    var all = SS.activeMissions();
+    active = all[0];
+    if (!active) {
+      $("#active").innerHTML = '<span class="what"><span class="title-m">No active mission</span><span class="sub">Accept an alert below to start one.</span></span>';
+      return;
+    }
     var t = D.types[active.type], n = active.stage + 1, total = D.stages.length;
     var href = "mission-details.html?id=" + active.id;
     var when = active.stage < 2 ? "ETA <b>" + active.etaMin + " min</b> to scene" : "On scene since <b>" + active.times[2] + "</b>";
@@ -170,17 +181,20 @@ document.addEventListener("DOMContentLoaded", function () {
       : '<a class="btn btn-filled" href="' + href + '">' + SS.icon(next[1]) + next[0] + '</a>';
     $("#active").innerHTML =
       '<span class="what"><span class="title-m">' + t.label + ' · ' + active.people + ' people ' + SS.statusChip(active) + '</span>' +
-        '<span class="sub">' + SS.esc(active.area) + ' · ' + active.distanceKm + ' km</span></span>' +
+        '<span class="sub"><span class="area">' + SS.esc(active.area) + ' · ' + active.distanceKm + ' km</span>' +
+          // Up to 3 active missions: the strip shows the one furthest along; the rest are a click away
+          (all.length > 1 ? '<a href="missions.html#active">+' + (all.length - 1) + ' more active</a>' : "") + '</span></span>' +
       '<span class="acts">' + primary + '<a class="btn btn-text" href="' + href + '">Open mission</a></span>';
   }
   renderActive();
   $("#active").addEventListener("click", function (e) {
     if (!e.target.closest("#next-step")) return;
     var prev = active.stage;
-    active.stage++; active.times[active.stage] = now();
+    var a = active;
+    a.stage++; a.times[a.stage] = now(); SS.saveMission(a);
     renderActive();
-    SS.snackbar("Marked " + D.stages[active.stage] + ". Command notified.", "Undo", function () {
-      active.times[active.stage] = null; active.stage = prev; renderActive();
+    SS.snackbar("Marked " + D.stages[a.stage] + ". Command notified.", "Undo", function () {
+      a.times[a.stage] = null; a.stage = prev; SS.saveMission(a); renderActive();
     });
   });
 
@@ -229,15 +243,16 @@ document.addEventListener("DOMContentLoaded", function () {
     var b = e.target.closest("[data-accept]"); if (!b) return;
     var id = b.dataset.accept, idx = alerts.findIndex(function (m) { return m.id === id; });
     var removed = alerts.splice(idx, 1)[0];
-    if (markers[id]) markers[id].remove();
-    render();
+    SS.accept(removed);
+    render(); renderActive();
     SS.snackbar("Accepted " + id + ". Command notified.", "Undo", function () {
+      SS.unaccept(removed);
       alerts.splice(idx, 0, removed);
-      if (markers[id] && mapRef) markers[id].addTo(mapRef);
-      render();
+      render(); renderActive();
     });
   });
   document.addEventListener("ss:availability", render);
+  document.addEventListener("ss:missions", render);   // Request from command / Cancel request
   $("#go-available").addEventListener("click", function () { var a = $("#avail"); a.checked = true; a.dispatchEvent(new Event("change")); });
 
   // ----- Card ↔ pin linking (audit fix 4) -----
@@ -256,14 +271,14 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // ----- Today: all six numbers, kept plain -----
-  var T = D.today;
+  var T = D.today, S = SS.stats([D.todayDate]);   // counted from mission records, same as Reports
   $("#kpis").innerHTML = [
     [T.alerts, "", "Alerts received"],
-    [T.accepted, "", "Missions accepted"],
-    [T.rescued, "", "People rescued"],
+    [S.accepted, "", "Missions accepted"],
+    [S.rescued, "", "People rescued"],
     [T.responseMin, "min", "Avg. response"],
-    [T.zones, "", "Zones covered"],
-    [T.fieldTime.split(" ")[0], "h " + T.fieldTime.split(" ")[2] + "m", "Time in field"]
+    [S.zones, "", "Zones covered"],
+    [Math.floor(S.fieldMin / 60), "h " + (S.fieldMin % 60) + " m", "Time in field"]
   ].map(function (k) {
     return '<div class="kpi"><span class="value">' + k[0] + (k[1] ? '<small>' + k[1] + '</small>' : "") + '</span><span class="label">' + k[2] + '</span></div>';
   }).join("");

@@ -22,6 +22,7 @@
   .screen.planned .lead { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
   .screen .text { display: grid; flex: 1; }
   .screen:hover { box-shadow: var(--md-sys-elevation-1); }
+  button.screen { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
   .screen.planned { pointer-events: none; }
   @media (max-width: 600px) { .wrap { padding: var(--space-6) var(--space-4); } }
 </style>
@@ -32,7 +33,7 @@
     <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="3"/><circle cx="20" cy="14" r="4" fill="var(--md-sys-color-primary)"/><path d="M8 25c4-3 8-3 12 0s8 3 12 0" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="3" stroke-linecap="round"/></svg>
     <div class="stack-sm">
       <h1 class="headline-l">Safe Sphere prototype</h1>
-      <p class="body-l muted">Responder platform redesign · Material 3 · Desktop (command and post-mission)</p>
+      <p class="body-l muted">Flood emergency-response platform for field responders · Material 3 · Desktop</p>
     </div>
   </header>
 
@@ -55,21 +56,46 @@
   </section>
 
   <section class="sprint">
-    <h2 class="title-l">Planned <span class="status neutral">Next</span></h2>
+    <h2 class="title-l">Sprint 3 · Field tools <span class="status done">Built</span></h2>
     <div class="screens">
       <a class="card screen" href="screens/map.html"><span class="lead"><span class="icon">map</span></span><span class="text"><span class="title-m">Map</span><span class="body-m muted">Alerts, hazards, shelters with routes, flood zones, search</span></span><span class="icon muted">chevron_right</span></a>
       <a class="card screen" href="screens/shelters.html"><span class="lead"><span class="icon">home</span></span><span class="text"><span class="title-m">Shelters</span><span class="body-m muted">Compare shelters, check fit for your group, set a drop-off</span></span><span class="icon muted">chevron_right</span></a>
-      <a class="card screen" href="screens/navigation.html?id=MSN-2025-0123"><span class="lead"><span class="icon">near_me</span></span><span class="text"><span class="title-m">Route briefing</span><span class="body-m muted">Desktop briefing before setting off: approach, hazards on route, drop-off, hand-off to phone</span></span><span class="icon muted">chevron_right</span></a>
-      <a class="card screen" href="screens/field-report.html"><span class="lead"><span class="icon">description</span></span><span class="text"><span class="title-m">Field report</span><span class="body-m muted">Post-mission form with validation, draft, photos and receipt (?id= any mission)</span></span><span class="icon muted">chevron_right</span></a>
-      <a class="card screen" href="screens/quick-help.html"><span class="lead"><span class="icon">support</span></span><span class="text"><span class="title-m">Quick help</span><span class="body-m muted">SOS first, backup, hazard, briefing, shelters, field report, unsafe areas</span></span><span class="icon muted">chevron_right</span></a>
       <a class="card screen" href="screens/notifications.html"><span class="lead"><span class="icon">notifications</span></span><span class="text"><span class="title-m">Notifications</span><span class="body-m muted">Inbox by day, unread state, Acknowledge for command requests</span></span><span class="icon muted">chevron_right</span></a>
-      <span class="card screen planned"><span class="lead"><span class="icon">edit_note</span></span><span class="text"><span class="title-m">Forms · Quick help · Notifications</span><span class="body-m muted">Sprint 3</span></span></span>
-      <span class="card screen planned"><span class="lead"><span class="icon">bar_chart</span></span><span class="text"><span class="title-m">Reports · History · Settings · Profile · Auth</span><span class="body-m muted">Sprint 4</span></span></span>
+      <a class="card screen" href="screens/navigation.html?id=MSN-2025-0123"><span class="lead"><span class="icon">near_me</span></span><span class="text"><span class="title-m">Route briefing</span><span class="body-m muted">Approach, hazards on route, drop-off, hand-off to phone</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/field-report.html"><span class="lead"><span class="icon">description</span></span><span class="text"><span class="title-m">Field report</span><span class="body-m muted">Post-mission form with validation, draft, photos and receipt</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/quick-help.html"><span class="lead"><span class="icon">support</span></span><span class="text"><span class="title-m">Quick help</span><span class="body-m muted">SOS first, backup, hazard, briefing, shelters, field report</span></span><span class="icon muted">chevron_right</span></a>
+    </div>
+  </section>
+
+  <section class="sprint">
+    <h2 class="title-l">Sprint 4 · Account and post-mission <span class="status done">Built</span></h2>
+    <div class="screens">
+      <a class="card screen" href="screens/dashboard.html"><span class="lead"><span class="icon">assignment</span></span><span class="text"><span class="title-m">Mission limit</span><span class="body-m muted">Up to 3 active missions; the 4th is “Ask command”</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/reports.html"><span class="lead"><span class="icon">bar_chart</span></span><span class="text"><span class="title-m">Reports</span><span class="body-m muted">Your numbers today or this week, by-day chart, highlights, feedback</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/history.html"><span class="lead"><span class="icon">history</span></span><span class="text"><span class="title-m">Mission history</span><span class="body-m muted">Completed missions by day, search, report status</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/profile.html"><span class="lead"><span class="icon">person</span></span><span class="text"><span class="title-m">Profile</span><span class="body-m muted">Edit your details, locked verification, log out</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/settings.html"><span class="lead"><span class="icon">settings</span></span><span class="text"><span class="title-m">Settings</span><span class="body-m muted">Alerts, location, appearance, devices; safe defaults on</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/auth.html#splash"><span class="lead"><span class="icon">login</span></span><span class="text"><span class="title-m">Splash · log in</span><span class="body-m muted">Password, then a 6-digit code (prototype code 123456)</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/auth.html#signup"><span class="lead"><span class="icon">person_add</span></span><span class="text"><span class="title-m">Sign up · verification</span><span class="body-m muted">Account, email code, then “under review”</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/auth.html#forgot"><span class="lead"><span class="icon">lock_reset</span></span><span class="text"><span class="title-m">Forgot password</span><span class="body-m muted">Email code, new password, confirmation</span></span><span class="icon muted">chevron_right</span></a>
+    </div>
+  </section>
+
+  <section class="sprint">
+    <h2 class="title-l">Planned <span class="status neutral">Later</span></h2>
+    <div class="screens">
       <span class="card screen planned"><span class="lead"><span class="icon">school</span></span><span class="text"><span class="title-m">Training · VR drill · SOP</span><span class="body-m muted">Sprint 5</span></span></span>
     </div>
   </section>
 
-  <p class="body-s muted">Fonts, icons and map tiles load from Google Fonts, cdnjs and Esri, so an internet connection is needed. All data is fictional.</p>
+  <p class="body-s muted">Sample data: place names, people and numbers are placeholders, not a real deployment. Fonts, icons and the map library are bundled, so screens work offline; only map tiles need a connection. Accepted missions, drafts and read state are kept in this browser. <button class="btn btn-text" id="reset" style="height:32px;padding:0 8px">Reset demo data</button></p>
+<script>
+  // Clears what the prototype keeps in this browser (missions, requests, drafts, read state); keeps the theme
+  document.getElementById("reset").addEventListener("click", function () {
+    try { ["ss-missions", "ss-requests", "ss-reports", "ss-read", "ss-ack", "ss-dropoff", "ss-available", "ss-role", "ss-profile", "ss-settings"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    this.textContent = "Demo data reset";
+  });
+</script>
 </div>
 </body>
 </html>

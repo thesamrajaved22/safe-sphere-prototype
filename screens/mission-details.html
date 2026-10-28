@@ -76,7 +76,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // ----- Header -----
   function header() {
     var primary;
-    if (m.state === "available") primary = '<button class="btn btn-filled" id="primary">' + SS.icon("check") + 'Accept mission</button>';
+    if (m.state === "available") primary = SS.acceptButton(m, { icon: true, label: "Accept mission" });   // Request from command at 3 active
     else if (m.stage >= 3) primary = '<a class="btn btn-filled" id="primary" href="field-report.html?id=' + m.id + '">' + SS.icon("description") + (SS.reportState(m) === "submitted" ? "View field report" : "Write field report") + '</a>';
     else primary = '<button class="btn btn-filled" id="primary">' + SS.icon(NEXT[m.stage].icon) + NEXT[m.stage].label + '</button>';
     var live = m.state !== "completed" && m.stage < 3;
@@ -92,18 +92,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 '<button class="btn btn-text" id="hazard">' + SS.icon("report") + 'Report hazard</button>' : "") +
       '</div>';
 
-    $("#primary").onclick = onPrimary;
+    var pb = $("#primary") || $("#header [data-accept]"); if (pb) pb.onclick = onPrimary;
     if (live) { $("#backup").onclick = backupForm; $("#hazard").onclick = hazardForm; }
   }
 
   function onPrimary() {
     if (m.state === "available") {
-      m.state = "active"; m.stage = 0; m.times = [now(), null, null, null];
-      m.log.unshift({ t: now(), text: "You accepted the mission", icon: "check_circle" });
+      SS.accept(m);
       refresh(); SS.snackbar("Mission accepted. Command notified."); return;
     }
     if (m.stage === 2) { completeDialog(); return; }
-    m.stage++; m.times[m.stage] = now();
+    m.stage++; m.times[m.stage] = now(); SS.saveMission(m);
     m.log.unshift({ t: now(), text: "You marked " + D.stages[m.stage], icon: NEXT[m.stage - 1].icon });
     refresh(); SS.snackbar(NEXT[m.stage - 1].msg + ". Command notified.");
   }
@@ -115,11 +114,11 @@ document.addEventListener("DOMContentLoaded", function () {
       '<h2>Complete this mission?</h2>' +
       '<p class="supporting">Command will close the alert. You can still edit the field report afterwards.</p>' +
       '<div class="field"><input id="rescued" type="number" min="0" value="' + m.people + '"><label for="rescued">People rescued</label></div>' +
-      '<div class="field"><select id="handover">' + opts + '<option>Medical facility</option><option>Stayed in place</option></select><label for="handover">Handed over to</label></div>' +
+      '<div class="field"><select id="handover">' + opts + D.medical.map(function (x) { return '<option>' + x.name + '</option>'; }).join("") + '<option>Stayed in place</option></select><label for="handover">Handed over to</label></div>' +
       '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="do-complete">Complete mission</button></div>');
     $("#do-complete").onclick = function () {
       var n = $("#rescued").value, h = $("#handover").value;
-      m.stage = 3; m.state = "completed"; m.times[3] = now();
+      m.stage = 3; m.state = "completed"; m.times[3] = now(); SS.saveMission(m);
       m.log.unshift({ t: now(), text: "Completed · " + n + " rescued · handed over to " + h, icon: "task_alt" });
       SS.closeDialog(); refresh();
       SS.snackbar("Mission completed. Command notified.", "Write report", function () { location.href = "field-report.html?id=" + m.id; });
@@ -169,6 +168,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function refresh() { header(); body(); }
+  document.addEventListener("ss:missions", function () { if (m.state === "available") header(); });   // Request from command / Cancel request
 
   // ----- Map with straight-line route -----
   $("#copy").innerHTML = SS.icon("content_copy") + "Copy";

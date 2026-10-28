@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission history · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Your completed missions, newest first, grouped by day. Each row: what, where, outcome, report state */
+  #page.content { max-width: 1040px; margin-inline: auto; }
+  .hs { display: grid; gap: var(--space-5); }
+  .hs-tools { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  .hs-search { position: relative; flex: 1 1 320px; max-width: 420px; }
+  .hs-search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--md-sys-color-on-surface-variant); }
+  .hs-search input { width: 100%; height: 40px; padding: 0 12px 0 44px; border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-corner-small);
+                     background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-large); }
+  .hs-search input:focus { outline: 0; border: 2px solid var(--md-sys-color-primary); padding-left: 43px; }
+  .hs-sum { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .hs-group { display: grid; gap: var(--space-2); }
+  .hs-group h2 { font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface-variant); }
+  .hs-list { padding: 0 var(--space-5); }
+  .hs-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 250px 150px auto; align-items: center; gap: var(--space-4); padding: var(--space-4) 0; }
+  .hs-row + .hs-row { border-top: 1px solid var(--md-sys-color-outline-variant); }
+  .hs-row .lead { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
+  .hs-row .what { display: grid; gap: 2px; min-width: 0; }
+  .hs-row .what a { font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface); text-decoration: none; }
+  .hs-row .what a:hover { text-decoration: underline; }
+  .hs-row .what span, .hs-row .out span { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hs-row .out { display: grid; gap: 2px; font: var(--md-sys-typescale-body-medium); }
+  .hs-row .acts { display: flex; justify-content: flex-end; min-width: 140px; }
+  @media (max-width: 900px) { .hs-row { grid-template-columns: 40px minmax(0, 1fr) auto; } .hs-row .out, .hs-row .rep { grid-column: 2; } }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="missions" data-title="Mission history" data-back="missions.html#completed">
+<script>if (new URLSearchParams(location.search).get("from") === "reports") { document.body.dataset.back = "reports.html"; document.body.dataset.page = "reports"; }</script>
+<main id="page">
+  <div class="hs">
+    <div class="hs-tools">
+      <label class="hs-search"><span class="icon" aria-hidden="true">search</span>
+        <input id="q" type="search" placeholder="e.g. Sarwa, Eldeco, MSN-2025-0119" aria-label="Search missions by place, landmark or ID" autocomplete="off"></label>
+      <div class="chip-row" role="group" aria-label="Period">
+        <button class="chip" data-period="week" aria-pressed="false">This week</button>
+        <button class="chip" data-period="older" aria-pressed="false">Earlier</button>
+      </div>
+      <button class="chip" id="due-only" aria-pressed="false">Report due</button>
+    </div>
+    <p class="hs-sum" id="sum" aria-live="polite"></p>
+    <div id="groups" class="hs"></div>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var weekDays = D.week.days.map(function (d) { return d.day; });
+  var f = { q: "", period: null, due: false };
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  function dayLabel(iso) {
+    var d = new Date(iso + "T12:00:00"), t = new Date(D.todayDate + "T12:00:00");
+    var diff = Math.round((t - d) / 864e5);
+    return diff === 0 ? "Today" : diff === 1 ? "Yesterday" : WD[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()];
+  }
+
+  function done() {
+    return D.missions.filter(function (m) { return m.state === "completed"; })
+      .sort(function (a, b) { return (b.day || "").localeCompare(a.day || "") || String(b.times && b.times[3]).localeCompare(String(a.times && a.times[3])); });
+  }
+
+  function row(m) {
+    var t = D.types[m.type], st = SS.reportState(m);
+    var chip = st === "submitted" ? '<span class="status done">Report submitted</span>' : st === "draft" ? '<span class="status active">Draft saved</span>' : '<span class="status active">Report due</span>';
+    var act = st === "submitted" ? '<a class="btn btn-text" href="field-report.html?id=' + m.id + '">View report</a>'
+                                 : '<a class="btn btn-filled" href="field-report.html?id=' + m.id + '">' + (st === "draft" ? "Finish report" : "Write report") + '</a>';
+    return '<li class="hs-row">' +
+      '<span class="lead">' + SS.icon(t.icon) + '</span>' +
+      '<span class="what"><a href="mission-details.html?id=' + m.id + '">' + t.label + ' · ' + SS.esc(m.landmark) + '</a>' +
+        '<span>' + SS.esc(m.area) + ' · <span class="mono">' + m.id + '</span></span></span>' +
+      '<span class="out"><b style="font-weight:500">' + (m.type === "supplies" && !m.rescued ? "Supplies delivered" : (m.rescued != null ? m.rescued : m.people) + " rescued") +
+          (m.handover && m.handover !== "Stayed in place" ? '</b><span>To ' + SS.esc(m.handover) : '</b><span>' + (m.handover === "Stayed in place" ? "Stayed in place" : "")) +
+          (m.times ? " · " + m.times[0] + "–" + m.times[3] : "") + '</span></span>' +
+      '<span class="rep">' + chip + '</span>' +
+      '<span class="acts">' + act + '</span></li>';
+  }
+
+  function render() {
+    var all = done();
+    var list = all.filter(function (m) {
+      var hay = (m.id + " " + m.area + " " + m.landmark + " " + D.types[m.type].label).toLowerCase();
+      var inWeek = weekDays.indexOf(m.day) > -1;
+      var st = SS.reportState(m);
+      return (!f.q || hay.indexOf(f.q) > -1) &&
+             (!f.period || (f.period === "week" ? inWeek : !inWeek)) &&
+             (!f.due || st === "due" || st === "draft");
+    });
+    var rescued = list.reduce(function (t, m) { return t + (m.rescued || 0); }, 0);
+    var due = list.filter(function (m) { var st = SS.reportState(m); return st === "due" || st === "draft"; }).length;
+    $("#sum").textContent = list.length + " mission" + (list.length === 1 ? "" : "s") + " · " + rescued + " people rescued" + (due ? " · " + due + " report" + (due > 1 ? "s" : "") + " due" : "") +
+      (list.length < all.length ? " (filtered from " + all.length + ")" : "");
+
+    if (!list.length) {
+      $("#groups").innerHTML = '<div class="card empty">' + SS.icon("search_off") + '<h3>No missions match</h3><p>Try another place or clear the filters.</p><button class="btn btn-tonal" id="clear">Clear filters</button></div>';
+      $("#clear").onclick = function () { f = { q: "", period: null, due: false }; $("#q").value = ""; sync(); render(); };
+      return;
+    }
+    var groups = [];
+    list.forEach(function (m) { var g = groups[groups.length - 1]; if (!g || g.day !== m.day) groups.push(g = { day: m.day, items: [] }); g.items.push(m); });
+    $("#groups").innerHTML = groups.map(function (g) {
+      return '<section class="hs-group"><h2>' + dayLabel(g.day) + '</h2><ul class="card hs-list">' + g.items.map(row).join("") + '</ul></section>';
+    }).join("");
+  }
+
+  function sync() {
+    document.querySelectorAll("[data-period]").forEach(function (b) { b.setAttribute("aria-pressed", f.period === b.dataset.period); });
+    $("#due-only").setAttribute("aria-pressed", f.due);
+  }
+  $("#q").addEventListener("input", function () { f.q = this.value.trim().toLowerCase(); render(); });
+  document.querySelector('[aria-label="Period"]').addEventListener("click", function (e) {
+    var b = e.target.closest("[data-period]"); if (!b) return;
+    f.period = f.period === b.dataset.period ? null : b.dataset.period; sync(); render();
+  });
+  $("#due-only").addEventListener("click", function () { f.due = !f.due; sync(); render(); });
+  render();
+});
+</script>
+</body>
+</html>

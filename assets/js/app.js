@@ -22,10 +22,10 @@
     { id: "home",     label: "Home",       icon: "home",          href: "screens/dashboard.html" },
     { id: "missions", label: "Missions",   icon: "assignment",    href: "screens/missions.html" },
     { id: "map",      label: "Map",        icon: "map",           href: "screens/map.html" },
-    { id: "reports",  label: "Reports",    icon: "bar_chart",     href: "screens/coming-soon.html?s=reports" },
+    { id: "reports",  label: "Reports",    icon: "bar_chart",     href: "screens/reports.html" },
     { id: "training", label: "Training",   icon: "school",        href: "screens/coming-soon.html?s=training" },
     { id: "help",     label: "Quick help", icon: "support",       href: "screens/quick-help.html" },
-    { id: "settings", label: "Settings",   icon: "settings",      href: "screens/coming-soon.html?s=settings" }
+    { id: "settings", label: "Settings",   icon: "settings",      href: "screens/settings.html" }
   ];
 
   var LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="3"/><circle cx="20" cy="14" r="4" fill="var(--md-sys-color-primary)"/><path d="M8 25c4-3 8-3 12 0s8 3 12 0" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="3" stroke-linecap="round"/></svg>';
@@ -42,6 +42,108 @@
   SS.coords = function (lat, lng) { return lat.toFixed(4) + "° N, " + lng.toFixed(4) + "° E"; };
   SS.mission = function (id) { return D.missions.filter(function (m) { return m.id === id; })[0]; };
   SS.param = function (k) { return new URLSearchParams(location.search).get(k); };
+
+  // ---------- Profile edits (Profile screen), kept in this browser and applied before any page draws ----------
+  var PROFILE_KEY = "ss-profile";
+  SS.saveProfile = function (p) { try { if (p) localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); else localStorage.removeItem(PROFILE_KEY); } catch (e) {} };
+  (function applyProfile() {
+    var p; try { p = JSON.parse(localStorage.getItem(PROFILE_KEY)); } catch (e) {}
+    if (!p) return;
+    var r = D.responder;
+    ["name", "email", "phone"].forEach(function (k) { if (p[k]) r[k] = p[k]; });
+    if (p.emergencyContact) r.emergencyContact = p.emergencyContact;
+    r.initials = r.name.split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+  })();
+
+  // ---------- Mission state (accept, stage, complete), shared by every screen via the browser ----------
+  // Stored as { id: { state, stage, times } } on top of data.js
+  var MS_KEY = "ss-missions";
+  function msMap() { try { return JSON.parse(localStorage.getItem(MS_KEY)) || {}; } catch (e) { return {}; } }
+  (function applyStored() {
+    var st = msMap();
+    D.missions.forEach(function (m) {
+      var o = st[m.id]; if (!o) return;
+      m.state = o.state;
+      if (o.stage == null) delete m.stage; else m.stage = o.stage;
+      if (o.times) m.times = o.times;
+      if (o.day) m.day = o.day;
+    });
+  })();
+  function hhmm() { return new Date().toTimeString().slice(0, 5); }
+  SS.saveMission = function (m) {
+    var st = msMap(); st[m.id] = { state: m.state, stage: m.stage, times: m.times, day: m.day };
+    try { localStorage.setItem(MS_KEY, JSON.stringify(st)); } catch (e) {}
+  };
+  // A responder holds at most 3 active missions; the 4th needs command's approval (decision 2026-10-28)
+  SS.MAX_ACTIVE = 3;
+  // Furthest along first, then earliest accepted: [0] is the mission Home, Map and Quick help show
+  SS.activeMissions = function () {
+    return D.missions.filter(function (m) { return m.state === "active"; })
+      .sort(function (a, b) { return (b.stage || 0) - (a.stage || 0) || String(a.times && a.times[0]).localeCompare(String(b.times && b.times[0])); });
+  };
+  // Your numbers for a set of days (ISO dates), counted from mission records + the week's per-day figures,
+  // so Home's Today tiles, Reports and Mission history always agree (audit M1)
+  SS.stats = function (days) {
+    var mine = D.missions.filter(function (m) { return m.state !== "available" && days.indexOf(m.day) > -1; });
+    var done = mine.filter(function (m) { return m.state === "completed"; });
+    var perDay = D.week.days.filter(function (d) { return days.indexOf(d.day) > -1 && d.alerts != null; });
+    var worked = perDay.filter(function (d) { return d.responseMin != null; });
+    // Average response per mission: each day's average counts once for every mission accepted that day
+    var weight = function (d) { return mine.filter(function (m) { return m.day === d.day; }).length; };
+    var wSum = worked.reduce(function (t, d) { return t + weight(d); }, 0);
+    var sum = function (arr, k) { return arr.reduce(function (t, x) { return t + (x[k] || 0); }, 0); };
+    return {
+      alerts: sum(perDay, "alerts"), accepted: mine.length, completed: done.length, rescued: sum(done, "rescued"),
+      responseMin: !worked.length ? null : wSum ? Math.round(worked.reduce(function (t, d) { return t + d.responseMin * weight(d); }, 0) / wSum) : Math.round(sum(worked, "responseMin") / worked.length),
+      // A zone is the locality (first part of the area), counted once however many missions went there
+      fieldMin: sum(perDay, "fieldMin"), zones: SS.zonesOf(mine).length, missions: mine
+    };
+  };
+  // Localities you worked in: [{ name, district, missions: [...] }], most missions first
+  SS.zonesOf = function (list) {
+    var by = {};
+    list.forEach(function (m) {
+      var parts = m.area.split(","), name = parts[0].trim();
+      (by[name] = by[name] || { name: name, district: (parts[1] || "").trim(), missions: [] }).missions.push(m);
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.missions.length - a.missions.length || a.name.localeCompare(b.name); });
+  };
+  SS.fmtMin = function (min) { return Math.floor(min / 60) + " h " + (min % 60) + " m"; };
+  SS.canAccept = function () { return SS.activeMissions().length < SS.MAX_ACTIVE; };
+  SS.accept = function (m) {
+    m.state = "active"; m.stage = 0; m.times = [hhmm(), null, null, null]; m.day = D.todayDate;
+    if (m.log) m.log.unshift({ t: m.times[0], text: "You accepted the mission", icon: "check_circle" });
+    SS.setRequest(m.id, null); SS.saveMission(m);
+  };
+  SS.unaccept = function (m) {
+    m.state = "available"; delete m.stage; m.times = null; delete m.day;
+    if (m.log && m.log[0] && m.log[0].text === "You accepted the mission") m.log.shift();
+    SS.saveMission(m);
+  };
+
+  // 4th-mission requests to command { id: "HH:MM" }
+  var RQ_KEY = "ss-requests";
+  SS.requests = function () { try { return JSON.parse(localStorage.getItem(RQ_KEY)) || {}; } catch (e) { return {}; } };
+  SS.setRequest = function (id, time) { var r = SS.requests(); if (time) r[id] = time; else delete r[id]; try { localStorage.setItem(RQ_KEY, JSON.stringify(r)); } catch (e) {} };
+  // The Accept slot on every card and screen: Accept, or Ask command at the limit, or Cancel request once sent
+  SS.acceptButton = function (m, opts) {
+    opts = opts || {};
+    if (SS.requests()[m.id]) return '<button class="btn btn-outlined" data-cancel-request="' + m.id + '">Cancel request</button>';
+    if (!SS.canAccept()) return '<button class="btn btn-filled" data-request="' + m.id + '" title="You have ' + SS.MAX_ACTIVE + ' active missions. Ask command to approve this one">' + (opts.icon ? SS.icon("send") : "") + 'Ask command</button>';
+    return '<button class="btn btn-filled" data-accept="' + m.id + '">' + (opts.icon ? SS.icon("check") : "") + (opts.label || "Accept") + '</button>';
+  };
+  function missionsChanged() { document.dispatchEvent(new CustomEvent("ss:missions")); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-request],[data-cancel-request]"); if (!b) return;
+    if (b.dataset.request) {
+      var id = b.dataset.request;
+      SS.setRequest(id, hhmm()); missionsChanged();
+      SS.snackbar("You have " + SS.MAX_ACTIVE + " active missions. Request for " + id + " sent to " + D.command.name + ".", "Undo", function () { SS.setRequest(id, null); missionsChanged(); });
+    } else {
+      SS.setRequest(b.dataset.cancelRequest, null); missionsChanged();
+      SS.snackbar("Request cancelled. Command notified.");
+    }
+  });
 
   // ---------- Priority / status chips ----------
   SS.priorityChip = function (p) {
@@ -76,7 +178,7 @@
               "<div><dt>Reported</dt><dd>" + SS.ago(m.reportedMin) + "</dd></div>" +
             "</dl>" +
             '<div class="actions-v">' +
-              '<button class="btn btn-filled" data-accept="' + m.id + '">Accept</button>' +
+              SS.acceptButton(m) +
               '<a class="btn btn-outlined" href="' + href + '">View details</a>' +
             "</div>" +
           "</div>" +
@@ -85,7 +187,7 @@
 
     var actions = "";
     if (m.state === "available") {
-      actions = '<button class="btn btn-filled" data-accept="' + m.id + '">' + SS.icon("check") + "Accept</button>" +
+      actions = SS.acceptButton(m, { icon: true }) +
                 '<a class="btn btn-text" href="' + ROOT + "screens/mission-details.html?id=" + m.id + '">Details</a>';
     } else if (m.state === "active") {
       actions = '<a class="btn btn-filled" href="' + ROOT + "screens/mission-details.html?id=" + m.id + '">Open mission</a>';
@@ -171,7 +273,8 @@
     var scrim = document.getElementById("scrim");
     lastFocus = document.activeElement;
     scrim.innerHTML = '<div class="dialog ' + (cls || "") + '" role="dialog" aria-modal="true">' + html + "</div>";
-    requestAnimationFrame(function () { scrim.classList.add("open"); });
+    void scrim.offsetWidth;   // apply the closed state first, so the fade still runs; no dependence on animation frames
+    scrim.classList.add("open");
     var first = scrim.querySelector("[autofocus], button, input, textarea, select");
     if (first) setTimeout(function () { first.focus(); }, 50);
     scrim.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", SS.closeDialog); });
@@ -268,6 +371,24 @@
   function getAvail() { try { return localStorage.getItem(AVAIL_KEY) !== "0"; } catch (e) { return true; } }
   function setAvail(v) { try { localStorage.setItem(AVAIL_KEY, v ? "1" : "0"); } catch (e) {} }
   SS.isAvailable = getAvail;
+  // One place to change availability (top-bar switch and Settings both call it)
+  SS.setAvailable = function (on, quiet) {
+    setAvail(on);
+    var box = document.getElementById("avail"), lbl = document.getElementById("avail-lbl");
+    if (box) box.checked = on;
+    if (lbl) lbl.textContent = on ? "Available" : "Unavailable";
+    if (!quiet) SS.snackbar(on ? "You're available. Location sharing is on." : "You won't receive new alerts. Location sharing paused.");
+    document.dispatchEvent(new CustomEvent("ss:availability", { detail: on }));
+  };
+
+  // ---------- Appearance (Settings): "light" | "dark" | "system" ----------
+  SS.themePref = function () { return storedTheme() || "system"; };
+  SS.setTheme = function (pref) {
+    try { if (pref === "system") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, pref); } catch (e) {}
+    var t = pref === "system" ? (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : pref;
+    applyTheme(t);
+    document.dispatchEvent(new CustomEvent("ss:theme", { detail: t }));
+  };
 
   // ---------- Acknowledged command requests { id: "14:32" } (Notifications, Navigation briefing) ----------
   var ACK_KEY = "ss-ack";
@@ -301,8 +422,19 @@
   };
 
   // ---------- Shell ----------
+  // Dialog scrim + snackbar, needed on every page (including ones without the app shell)
+  function addOverlays() {
+    var extra = document.createElement("div");
+    extra.innerHTML = '<div class="scrim" id="scrim"></div><div class="snackbar" id="snackbar" role="status" aria-live="polite"></div>';
+    while (extra.firstChild) document.body.appendChild(extra.firstChild);
+    document.getElementById("scrim").addEventListener("click", function (e) { if (e.target.id === "scrim") SS.closeDialog(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.getElementById("scrim").classList.contains("open")) SS.closeDialog(); });
+  }
+
   function buildShell() {
     var body = document.body;
+    // Signed-out pages (Sign in): no rail, top bar or SOS; just the page, dialogs and snackbars
+    if (body.dataset.shell === "none") { addOverlays(); return; }
     var page = body.dataset.page, title = body.dataset.title || "", back = body.dataset.back;
     var main = document.getElementById("page");
     main.classList.add("content");
@@ -323,9 +455,8 @@
       '<div class="actions">' +
         '<span class="sync" id="sync" title="Connection status"><span class="dot"></span><span>Live · synced <b id="sync-s">4</b> s ago</span></span>' +
         '<label class="switch" title="Receive new mission alerts"><input type="checkbox" id="avail"' + (avail ? " checked" : "") + '><span class="track"><span class="thumb">' + SS.icon("check") + '</span></span><span id="avail-lbl">' + (avail ? "Available" : "Unavailable") + "</span></label>" +
-        '<button class="icon-btn" id="theme" aria-label="Toggle dark mode">' + SS.icon("dark_mode") + "</button>" +
         '<a class="icon-btn" id="bell" href="' + ROOT + 'screens/notifications.html">' + SS.icon("notifications") + '<span class="badge" id="bell-n"></span></a>' +
-        '<a class="avatar" href="' + ROOT + 'screens/coming-soon.html?s=profile" aria-label="Profile">' + D.responder.initials + "</a>" +
+        '<a class="avatar" href="' + ROOT + 'screens/profile.html" aria-label="Profile, ' + SS.esc(D.responder.name) + '">' + D.responder.initials + "</a>" +
       "</div></header>";
 
     var app = document.createElement("div");
@@ -334,29 +465,13 @@
     body.insertBefore(app, main);
     app.querySelector(".main").appendChild(main);
 
-    var extra = document.createElement("div");
-    extra.innerHTML = '<div class="scrim" id="scrim"></div><div class="snackbar" id="snackbar" role="status" aria-live="polite"></div>';
-    while (extra.firstChild) body.appendChild(extra.firstChild);
-
-    document.getElementById("scrim").addEventListener("click", function (e) { if (e.target.id === "scrim") SS.closeDialog(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.getElementById("scrim").classList.contains("open")) SS.closeDialog(); });
+    addOverlays();
 
     bindSos(document.getElementById("sos"));
+
     SS.updateBell();
 
-    document.getElementById("theme").addEventListener("click", function () {
-      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      applyTheme(next);
-      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-      document.dispatchEvent(new CustomEvent("ss:theme", { detail: next }));
-    });
-
-    document.getElementById("avail").addEventListener("change", function (e) {
-      setAvail(e.target.checked);
-      document.getElementById("avail-lbl").textContent = e.target.checked ? "Available" : "Unavailable";
-      SS.snackbar(e.target.checked ? "You're available. Location sharing is on." : "You won't receive new alerts. Location sharing paused.");
-      document.dispatchEvent(new CustomEvent("ss:availability", { detail: e.target.checked }));
-    });
+    document.getElementById("avail").addEventListener("change", function (e) { SS.setAvailable(e.target.checked); });
 
     // Live sync counter (audit C5: show data freshness)
     var s = 4;

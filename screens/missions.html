@@ -101,11 +101,14 @@ document.addEventListener("DOMContentLoaded", function () {
     ["active", "available", "completed"].forEach(function (s) {
       $("#c-" + s).textContent = data.filter(function (m) { return m.state === s; }).length;
     });
-    $("#hint").textContent = HINTS[tab];
+    $("#hint").textContent = tab === "available" && !SS.canAccept()
+      ? "You have " + SS.MAX_ACTIVE + " active missions, the most you can hold. To take another, request it from command."
+      : HINTS[tab];
     $("#filters").style.visibility = tab === "available" ? "visible" : "hidden";
     $("#clear-filters").style.visibility = tab === "available" && filtered() ? "visible" : "hidden";
 
     var list = data.filter(function (m) { return m.state === tab; });
+    if (tab === "completed") list.sort(function (a, b) { return (b.day || "").localeCompare(a.day || "") || String(b.times && b.times[3]).localeCompare(String(a.times && a.times[3])); });
     if (tab === "available") {
       var maxKm = filters.distance.length ? Math.max.apply(null, filters.distance.map(Number)) : Infinity;
       list = list.filter(function (m) {
@@ -126,7 +129,8 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     $("#list").innerHTML = tab === "active"
       ? '<div class="stack">' + list.map(activeCard).join("") + '</div>'
-      : '<div class="mission-grid">' + list.map(function (m) { return SS.missionCard(m, { status: tab === "completed" }); }).join("") + '</div>';
+      : '<div class="mission-grid">' + list.map(function (m) { return SS.missionCard(m, { status: tab === "completed" }); }).join("") + '</div>' +
+        (tab === "completed" ? '<p style="margin-top:var(--space-4)"><a class="btn btn-outlined" href="history.html">' + SS.icon("history") + 'Mission history</a></p>' : "");
   }
 
   document.querySelector(".tabs").addEventListener("click", function (e) {
@@ -141,17 +145,18 @@ document.addEventListener("DOMContentLoaded", function () {
     if (nx) {
       var a = data.filter(function (x) { return x.id === nx.dataset.next; })[0], prev = a.stage;
       a.times = a.times || [null, null, null, null];
-      a.stage++; a.times[a.stage] = new Date().toTimeString().slice(0, 5);
+      a.stage++; a.times[a.stage] = new Date().toTimeString().slice(0, 5); SS.saveMission(a);
       render();
-      SS.snackbar("Marked " + D.stages[a.stage] + ". Command notified.", "Undo", function () { a.times[a.stage] = null; a.stage = prev; render(); });
+      SS.snackbar("Marked " + D.stages[a.stage] + ". Command notified.", "Undo", function () { a.times[a.stage] = null; a.stage = prev; SS.saveMission(a); render(); });
       return;
     }
     var b = e.target.closest("[data-accept]"); if (!b) return;
     var m = data.filter(function (x) { return x.id === b.dataset.accept; })[0];
-    m.state = "active"; m.stage = 0; m.times = [new Date().toTimeString().slice(0, 5), null, null, null];
+    SS.accept(m);
     render();
-    SS.snackbar("Accepted " + m.id + ". Command notified.", "Undo", function () { m.state = "available"; delete m.stage; render(); });
+    SS.snackbar("Accepted " + m.id + ". Command notified.", "Undo", function () { SS.unaccept(m); render(); });
   });
+  document.addEventListener("ss:missions", render);   // Request from command / Cancel request
   render();
 });
 </script>

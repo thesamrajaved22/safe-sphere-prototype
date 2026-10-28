@@ -27,7 +27,7 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
-  var active = D.missions.filter(function (m) { return m.state === "active"; })[0];
+  var active = SS.activeMissions()[0];
   var due = D.missions.filter(function (m) { return SS.reportState(m) === "due" || SS.reportState(m) === "draft"; });
 
   // Whole tile is the target, and its title says exactly where it goes (audit M3: labels matched the wrong destinations)

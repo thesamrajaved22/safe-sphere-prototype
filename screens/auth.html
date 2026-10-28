@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Signed-out screens: Splash → Log in (+ code) · Sign up (+ code → under review) · Forgot password (+ code → new password).
+     Fixes audit M7: no "You're all set! Sign up" contradiction; new accounts wait for review before they get access */
+  body { background: var(--md-sys-color-surface); }
+  #page { min-height: 100dvh; display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; padding: var(--space-4); gap: var(--space-4); }
+  @media (max-width: 860px) { #page { grid-template-columns: 1fr; } .brand { display: none; } }
+
+  /* Brand panel (the PDF used a rescue photo; none is in the project, so brand colour + what the product is) */
+  .brand { border-radius: var(--md-sys-shape-corner-extra-large); background: var(--ss-brand-deep); color: var(--ss-brand-tint); padding: var(--space-10) var(--space-8);
+           display: flex; flex-direction: column; justify-content: space-between; }
+  .brand .logo { display: flex; align-items: center; gap: var(--space-3); font: var(--md-sys-typescale-title-large); color: #fff; }
+  .brand .logo svg { width: 48px; height: 48px; }
+  .brand h2 { font: var(--md-sys-typescale-headline-medium); color: #fff; max-width: 14ch; }
+  .brand ul { list-style: none; margin: var(--space-6) 0 0; padding: 0; display: grid; gap: var(--space-3); font: var(--md-sys-typescale-body-large); }
+  .brand li { display: flex; gap: var(--space-3); align-items: flex-start; }
+  .brand li .icon { color: #a8d8a0; }
+  .brand small { font: var(--md-sys-typescale-body-small); color: #b9cdb0; }
+
+  .panel { display: grid; place-items: center; padding: var(--space-8) var(--space-6); overflow-y: auto; }
+  .form { width: min(440px, 100%); display: grid; gap: var(--space-4); }
+  .form h1 { font: var(--md-sys-typescale-headline-medium); }
+  .form .lead { font: var(--md-sys-typescale-body-large); color: var(--md-sys-color-on-surface-variant); margin-top: calc(var(--space-2) * -1); }
+  .form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
+  .field .err { padding: 0 16px; }
+  .form .btn-filled.wide { width: 100%; }
+  .form .alt { text-align: center; font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .form .alt a, .linkish { color: var(--md-sys-color-primary); font-weight: 500; text-decoration: none; }
+  .form .alt a:hover, .linkish:hover { text-decoration: underline; }
+  .hint { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); background: var(--md-sys-color-surface-container); border-radius: var(--md-sys-shape-corner-small); padding: var(--space-2) var(--space-3); }
+
+  .pw { position: relative; }
+  .pw input { padding-right: 52px; }
+  .pw .icon-btn { position: absolute; right: 6px; top: 8px; }
+  .check { display: flex; gap: var(--space-3); align-items: flex-start; font: var(--md-sys-typescale-body-medium); cursor: pointer; }
+  .check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--md-sys-color-primary); flex: none; }
+  .err { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-error); display: flex; align-items: center; gap: 4px; padding: 0 16px; }
+  .err .icon { font-size: 16px; }
+  .check + .err { padding-left: 30px; }
+  .invalid input:not([type=checkbox]), .invalid select { border-color: var(--md-sys-color-error); }
+  .file { display: flex; align-items: center; gap: var(--space-3); }
+  .file .name { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+
+  /* Splash */
+  .splash { position: fixed; inset: 0; z-index: 100; background: var(--ss-brand-deep); display: grid; place-items: center; color: #fff; transition: opacity .3s; }
+  .splash .in { display: grid; justify-items: center; gap: var(--space-3); font: var(--md-sys-typescale-headline-small); }
+  .splash svg { width: 80px; height: 80px; }
+  .splash.out { opacity: 0; pointer-events: none; }
+
+  /* Under review */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+  .steps li { display: grid; grid-template-columns: 32px 1fr; gap: var(--space-3); }
+  .steps .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--md-sys-color-surface-container-high); font: var(--md-sys-typescale-label-large); }
+  .steps li.done .n { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+  .steps b { font: var(--md-sys-typescale-title-small); display: block; }
+  .steps .d { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }   /* scoped: a bare span rule would hit the icon too */
+
+  /* 6-digit code (in a dialog, as in the Final PDF) */
+  .otp { display: flex; gap: var(--space-2); justify-content: center; }
+  .otp input { width: 48px; height: 56px; text-align: center; font: var(--md-sys-typescale-headline-small); border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-corner-small);
+               background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); }
+  .otp input:focus { outline: 0; border: 2px solid var(--md-sys-color-primary); }
+  .otp.bad input { border-color: var(--md-sys-color-error); }
+  .dialog .resend { text-align: center; font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .dialog .resend button { background: none; border: 0; padding: 8px 4px; font: inherit; font-weight: 500; color: var(--md-sys-color-primary); cursor: pointer; }
+  .dialog .resend button:disabled { color: var(--md-sys-color-on-surface-variant); cursor: default; font-weight: 400; }
+  .dialog .err { justify-content: center; padding: 0; }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-shell="none" data-title="Sign in">
+<main id="page">
+  <aside class="brand" aria-hidden="true">
+    <div class="logo" id="logo"></div>
+    <div>
+      <h2>Flood response, coordinated.</h2>
+      <ul>
+        <li><span class="icon">campaign</span>Alerts near you, ranked by urgency</li>
+        <li><span class="icon">route</span>Missions, routes and shelters in one place</li>
+        <li><span class="icon">sos</span>SOS that reaches command in seconds</li>
+      </ul>
+    </div>
+    <small>For verified emergency responders only. Accounts are checked by your organisation.</small>
+  </aside>
+  <section class="panel"><div class="form" id="view" aria-live="polite"></div></section>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#9ccee0" stroke-width="3"/><circle cx="20" cy="14" r="4" fill="#a8d8a0"/><path d="M8 25c4-3 8-3 12 0s8 3 12 0" fill="none" stroke="#a8d8a0" stroke-width="3" stroke-linecap="round"/></svg>';
+  $("#logo").innerHTML = LOGO + "Safe Sphere";
+  var CODE = "123456";           // prototype: the code "sent" by email
+  var pending = {};              // what the current flow is about (email, name)
+  var ORGS = ["NDRF · National Disaster Response Force", "SDRF · State Disaster Response Force", "Civil Defence", "Fire and Emergency Services", "Registered NGO"];
+
+  // ----- small builders -----
+  function field(id, label, type, extra) {
+    return '<div class="field' + (type === "password" ? " pw" : "") + '" id="q-' + id + '"><input id="' + id + '" type="' + (type || "text") + '"' + (extra || "") + '><label for="' + id + '">' + label + '</label>' +
+      (type === "password" ? '<button type="button" class="icon-btn" data-peek="' + id + '" aria-label="Show password">' + SS.icon("visibility") + '</button>' : "") + '</div>';
+  }
+  // Error sits under its field (inside the field box, so two-column rows stay aligned); for checkboxes and the file row, right after
+  function err(id, msg) {
+    var b = $("#q-" + id); b.classList.add("invalid");
+    var e = document.createElement("span"); e.className = "err"; e.innerHTML = SS.icon("error") + msg;
+    if (b.classList.contains("field")) b.appendChild(e); else b.after(e);
+  }
+  function clear() { document.querySelectorAll(".invalid").forEach(function (n) { n.classList.remove("invalid"); }); document.querySelectorAll("#view .err").forEach(function (n) { n.remove(); }); }
+  function val(id) { var el = $("#" + id); return el ? el.value.trim() : ""; }
+  var isEmail = function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); };
+
+  // ----- views (hash routes) -----
+  var VIEWS = {
+    login: function () {
+      return '<h1>Welcome back</h1><p class="lead">Log in as an emergency responder.</p>' +
+        '<form id="f" class="form" novalidate>' + field("email", "Organisation email", "email", ' autocomplete="username" value="' + SS.esc(pending.email || "") + '"') +
+        field("pw", "Password", "password", ' autocomplete="current-password"') +
+        '<a class="linkish" href="#forgot" style="justify-self:start;margin-top:-8px">Forgot password?</a>' +
+        '<button class="btn btn-filled wide" type="submit">Log in</button></form>' +
+        '<p class="alt">New to Safe Sphere? <a href="#signup">Create an account</a></p>' +
+        '<p class="hint">Prototype: any email and an 8+ character password; the code is ' + CODE + '. Try the password "wrongpass" to see the error.</p>';
+    },
+    signup: function () {
+      return '<h1>Create a responder account</h1><p class="lead">Your organisation checks every account before it can take missions.</p>' +
+        '<form id="f" class="form" novalidate>' +
+        field("name", "Full name", "text", ' autocomplete="name"') +
+        '<div class="field" id="q-org"><select id="org"><option value="">Choose…</option>' + ORGS.map(function (o) { return '<option>' + o + '</option>'; }).join("") + '</select><label for="org">Organisation</label></div>' +
+        '<div class="row2">' + field("email", "Organisation email", "email", ' autocomplete="email" placeholder="e.g. name@ndrf.gov.in"') + field("phone", "Mobile number", "tel", ' autocomplete="tel" placeholder="e.g. +91 94723 58650"') + '</div>' +
+        '<div class="row2">' + field("pw", "Password", "password", ' autocomplete="new-password"') + field("pw2", "Confirm password", "password", ' autocomplete="new-password"') + '</div>' +
+        '<p class="hint" style="margin-top:-8px">At least 8 characters, with a number.</p>' +
+        '<div class="file" id="q-doc"><label class="btn btn-outlined" for="doc">' + SS.icon("upload_file") + 'Add ID document</label><input id="doc" type="file" accept="image/*,.pdf" hidden><span class="name" id="doc-name">Your organisation ID card (photo or PDF)</span></div>' +
+        '<label class="check" id="q-terms"><input type="checkbox" id="terms"><span>I agree to the <a class="linkish" href="#signup" onclick="return false">terms and privacy notice</a>.</span></label>' +
+        '<label class="check" id="q-deploy"><input type="checkbox" id="deploy"><span>I agree to be contacted during disaster deployments (needed to receive missions).</span></label>' +
+        '<button class="btn btn-filled wide" type="submit">Create account</button></form>' +
+        '<p class="alt">Already have an account? <a href="#login">Log in</a></p>';
+    },
+    forgot: function () {
+      return '<h1>Reset your password</h1><p class="lead">We\'ll email a 6-digit code to your organisation email.</p>' +
+        '<form id="f" class="form" novalidate>' + field("email", "Organisation email", "email", ' value="' + SS.esc(pending.email || "") + '"') +
+        '<button class="btn btn-filled wide" type="submit">Send code</button></form>' +
+        '<p class="alt"><a href="#login">Back to log in</a></p>';
+    },
+    newpw: function () {
+      if (!pending.verified) { location.hash = "forgot"; return ""; }
+      return '<h1>Choose a new password</h1><p class="lead">For ' + SS.esc(pending.email) + '</p>' +
+        '<form id="f" class="form" novalidate>' + field("pw", "New password", "password", ' autocomplete="new-password"') + field("pw2", "Confirm new password", "password", ' autocomplete="new-password"') +
+        '<p class="hint" style="margin-top:-8px">At least 8 characters, with a number.</p>' +
+        '<button class="btn btn-filled wide" type="submit">Save password</button></form>';
+    },
+    review: function () {
+      if (!pending.verified) { location.hash = "signup"; return ""; }
+      return '<span class="status active" style="justify-self:start">Verification pending</span>' +
+        '<h1>Your profile is under review</h1><p class="lead">' + SS.esc(pending.org || "Your organisation") + ' checks every new responder before access is given. You can\'t take missions until it\'s approved.</p>' +
+        '<ol class="steps">' +
+          '<li class="done"><span class="n">' + SS.icon("check", "sm") + '</span><span><b>Email confirmed</b><span class="d">' + SS.esc(pending.email) + '</span></span></li>' +
+          '<li><span class="n">2</span><span><b>Organisation check</b><span class="d">An admin confirms you belong to ' + SS.esc((pending.org || "your organisation").split(" · ")[0]) + '.</span></span></li>' +
+          '<li><span class="n">3</span><span><b>ID review</b><span class="d">Your ID document is matched to your details.</span></span></li>' +
+          '<li><span class="n">4</span><span><b>Decision by email and SMS</b><span class="d">Usually within one working day.</span></span></li>' +
+        '</ol>' +
+        '<a class="btn btn-outlined" href="#login" style="justify-self:start">Back to log in</a>';
+    }
+  };
+
+  function show() {
+    var v = location.hash.slice(1) || "login";
+    if (!VIEWS[v]) v = "login";
+    var html = VIEWS[v](); if (!html) return;
+    $("#view").innerHTML = html;
+    document.title = ({ login: "Log in", signup: "Create account", forgot: "Reset password", newpw: "New password", review: "Under review" })[v] + " · Safe Sphere";
+    var first = $("#view input:not([type=hidden]):not([type=file]), #view select"); if (first && v !== "review") first.focus();
+    var f = $("#f"); if (f) f.onsubmit = function (e) { e.preventDefault(); clear(); SUBMIT[v](); };
+    var doc = $("#doc"); if (doc) doc.onchange = function () { $("#doc-name").textContent = doc.files[0] ? doc.files[0].name : "Your organisation ID card (photo or PDF)"; };
+  }
+  window.addEventListener("hashchange", show);
+  document.addEventListener("click", function (e) {
+    var p = e.target.closest("[data-peek]"); if (!p) return;
+    var inp = $("#" + p.dataset.peek), on = inp.type === "password";
+    inp.type = on ? "text" : "password"; p.innerHTML = SS.icon(on ? "visibility_off" : "visibility"); p.setAttribute("aria-label", on ? "Hide password" : "Show password");
+  });
+
+  function strong(pw) { return pw.length >= 8 && /\d/.test(pw); }
+  var SUBMIT = {
+    login: function () {
+      var bad = [];
+      if (!isEmail(val("email"))) { err("email", "Enter your organisation email"); bad.push("email"); }
+      if (val("pw").length < 8) { err("pw", "Enter your password"); bad.push("pw"); }
+      else if (val("pw") === "wrongpass") { err("pw", "Email or password doesn't match. Check both, or reset your password."); bad.push("pw"); }
+      if (bad.length) { $("#" + bad[0]).focus(); return; }
+      pending = { email: val("email") };
+      // Two-step sign-in is on by default (Settings), so a code follows the password
+      code("Enter the code", "We sent a 6-digit code to " + SS.esc(pending.email) + ".", function () { location.href = "dashboard.html"; });
+    },
+    signup: function () {
+      var bad = [];
+      var need = function (c, id, msg) { if (c) { err(id, msg); bad.push(id); } };
+      need(!val("name"), "name", "Enter your full name");
+      need(!val("org"), "org", "Choose your organisation");
+      need(!isEmail(val("email")), "email", "Enter your organisation email");
+      need(val("phone").replace(/\D/g, "").length < 10, "phone", "Enter a mobile number with at least 10 digits");
+      need(!strong(val("pw")), "pw", "Use at least 8 characters, with a number");
+      need(strong(val("pw")) && val("pw2") !== val("pw"), "pw2", "Passwords don't match");
+      need(!$("#doc").files.length, "doc", "Add your organisation ID so it can be checked");
+      need(!$("#terms").checked, "terms", "Agree to the terms to continue");
+      need(!$("#deploy").checked, "deploy", "Responders must be reachable during deployments");
+      if (bad.length) { var el = $("#" + bad[0]); (el.type === "file" ? $("#q-doc .btn") : el).focus(); return; }
+      pending = { email: val("email"), name: val("name"), org: val("org") };
+      code("Confirm your email", "We sent a 6-digit code to " + SS.esc(pending.email) + ".", function () { pending.verified = true; location.hash = "review"; });
+    },
+    forgot: function () {
+      if (!isEmail(val("email"))) { err("email", "Enter your organisation email"); $("#email").focus(); return; }
+      pending = { email: val("email") };
+      code("Check your email", "If " + SS.esc(pending.email) + " has an account, a 6-digit code is on its way. Check spam too.", function () { pending.verified = true; location.hash = "newpw"; });
+    },
+    newpw: function () {
+      if (!strong(val("pw"))) { err("pw", "Use at least 8 characters, with a number"); $("#pw").focus(); return; }
+      if (val("pw2") !== val("pw")) { err("pw2", "Passwords don't match"); $("#pw2").focus(); return; }
+      var email = pending.email; pending = { email: email };
+      SS.dialog('<div class="hero-icon" style="background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)">' + SS.icon("task_alt") + '</div>' +
+        '<h2>Password changed</h2><p class="supporting">Log in with your new password. Other devices were signed out.</p>' +
+        '<div class="actions"><button class="btn btn-filled" id="go-login">Log in</button></div>', "center");
+      $("#go-login").onclick = function () { SS.closeDialog(); location.hash = "login"; };
+    }
+  };
+
+  // ----- 6-digit code dialog: auto-advance, paste, resend timer, clear error -----
+  var timer;
+  function code(title, text, onOk) {
+    var tries = 0;
+    SS.dialog('<div class="hero-icon" style="background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)">' + SS.icon("mail") + '</div>' +
+      '<h2>' + title + '</h2><p class="supporting" style="text-align:center">' + text + '</p>' +
+      '<div class="otp" id="otp" role="group" aria-label="6-digit code">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit ' + (i + 1) + '">'; }).join("") + '</div>' +
+      '<span class="err" id="otp-err" hidden></span>' +
+      '<p class="resend">Didn\'t get it? <button id="resend" disabled>Resend in 30 s</button></p>' +
+      '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="verify">Verify</button></div>', "center");
+    var boxes = [].slice.call(document.querySelectorAll("#otp input"));
+    setTimeout(function () { boxes[0].focus(); }, 60);
+    boxes.forEach(function (b, i) {
+      b.addEventListener("input", function () { b.value = b.value.replace(/\D/g, "").slice(-1); if (b.value && boxes[i + 1]) boxes[i + 1].focus(); if (i === 5 && b.value) $("#verify").focus(); });
+      b.addEventListener("keydown", function (e) { if (e.key === "Backspace" && !b.value && boxes[i - 1]) boxes[i - 1].focus(); });
+      b.addEventListener("paste", function (e) {
+        var d = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6); if (!d) return;
+        e.preventDefault(); d.split("").forEach(function (c, k) { if (boxes[k]) boxes[k].value = c; }); (boxes[d.length] || $("#verify")).focus();
+      });
+    });
+    var left = 30; clearInterval(timer);
+    timer = setInterval(function () {
+      var r = $("#resend"); if (!r) { clearInterval(timer); return; }
+      left--; if (left <= 0) { clearInterval(timer); r.disabled = false; r.textContent = "Resend code"; } else r.textContent = "Resend in " + left + " s";
+    }, 1000);
+    $("#resend").onclick = function () { SS.snackbar("New code sent. The old one no longer works."); this.disabled = true; left = 30; this.textContent = "Resend in 30 s";
+      clearInterval(timer); timer = setInterval(function () { var r = $("#resend"); if (!r) { clearInterval(timer); return; } left--; if (left <= 0) { clearInterval(timer); r.disabled = false; r.textContent = "Resend code"; } else r.textContent = "Resend in " + left + " s"; }, 1000); };
+    $("#verify").onclick = function () {
+      var v = boxes.map(function (b) { return b.value; }).join(""), e = $("#otp-err");
+      if (v.length < 6) { e.hidden = false; e.innerHTML = SS.icon("error") + "Enter all 6 digits"; $("#otp").classList.add("bad"); return; }
+      if (v !== CODE) {
+        tries++; e.hidden = false; $("#otp").classList.add("bad");
+        e.innerHTML = SS.icon("error") + (tries >= 3 ? "Too many tries. Request a new code." : "That code isn't right. " + (3 - tries) + " tr" + (3 - tries === 1 ? "y" : "ies") + " left.");
+        boxes.forEach(function (b) { b.value = ""; }); boxes[0].focus();
+        if (tries >= 3) { $("#verify").disabled = true; }
+        return;
+      }
+      clearInterval(timer); SS.closeDialog(); onOk();
+    };
+  }
+
+  // ----- Splash: once per visit, then the form -----
+  var seen = false; try { seen = !!sessionStorage.getItem("ss-splash"); } catch (e) {}
+  if (location.hash === "#splash" || !seen) {
+    try { sessionStorage.setItem("ss-splash", "1"); } catch (e) {}
+    var sp = document.createElement("div"); sp.className = "splash"; sp.innerHTML = '<div class="in">' + LOGO + 'Safe Sphere</div>';
+    document.body.appendChild(sp);
+    setTimeout(function () { sp.classList.add("out"); setTimeout(function () { sp.remove(); }, 350); }, 1200);
+    if (location.hash === "#splash") history.replaceState(null, "", "#login");
+  }
+  show();
+});
+</script>
+</body>
+</html>

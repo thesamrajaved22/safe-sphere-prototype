@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* One screen instead of the PDF's Summary / Weekly insights / Highlights tabs (audit M10). Own work only */
+  .rp { display: grid; gap: var(--space-5); }
+  .rp-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  .rp-head .period { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .rp-head .btn { margin-left: auto; }
+  .card-header .sub-h { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); font-weight: 400; margin-left: var(--space-2); }
+
+  /* The page's one task, first (Reports audit R1) */
+  .task { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); }
+  .task .lead { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--md-ext-color-warning-container); color: var(--md-ext-color-on-warning-container); flex: none; }
+  .task .text { flex: 1; min-width: 0; display: grid; }
+  .task .text b { font: var(--md-sys-typescale-title-small); }
+  .task .text span { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+
+  .rp .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  @media (max-width: 1100px) { .rp .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  /* Highlights: one compact row that follows the period (R2) */
+  .hl-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-3); }
+  .hl { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--md-sys-shape-corner-medium); border: 1px solid var(--md-sys-color-outline-variant); font: var(--md-sys-typescale-body-medium); }
+  .hl .icon { color: var(--md-sys-color-on-surface-variant); flex: none; }
+  .hl b { font-weight: 500; }
+
+  /* Three equal-height columns (R5) */
+  .rp-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); align-items: stretch; }
+  @media (max-width: 1200px) { .rp-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-cols .fb { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { .rp-cols { grid-template-columns: 1fr; } }
+  .rp-cols .list-item .out { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); text-align: right; flex: none; }
+  .rp-cols .list-item .out b { display: block; font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface); }
+  .rp-cols .empty-line { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); padding: var(--space-3) 0; }
+  /* 40 px tall link target, same look (R6) */
+  .tlink { display: inline-block; padding: 8px 4px; margin: -8px -4px; color: inherit; }
+  #fb-form { display: grid; gap: var(--space-3); }
+  .q { display: grid; gap: var(--space-2); }
+  .goes { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script src="../assets/js/forms.js"></script>
+</head>
+<body data-page="reports" data-title="Reports">
+<main id="page">
+  <div class="rp">
+    <div class="rp-head">
+      <div class="chip-row" role="group" aria-label="Period" id="period">
+        <button class="chip" data-period="today" aria-pressed="false">Today</button>
+        <button class="chip" data-period="week" aria-pressed="true">This week</button>
+      </div>
+      <span class="period" id="period-lbl"></span>
+      <a class="btn btn-outlined" href="history.html?from=reports"><span class="icon" aria-hidden="true">history</span>Mission history</a>
+    </div>
+
+    <section class="card task" id="task" hidden aria-label="To do"></section>
+    <div class="kpis" id="kpis" aria-live="polite"></div>
+    <section class="hl-row" id="highlights" aria-label="Highlights"></section>
+
+    <div class="rp-cols">
+      <section class="card" aria-labelledby="zone-h">
+        <div class="card-header"><h2 id="zone-h">Areas covered<span class="sub-h" data-when></span></h2></div>
+        <ul class="list" id="zones"></ul>
+      </section>
+      <section class="card" aria-labelledby="ctr-h">
+        <div class="card-header"><h2 id="ctr-h">Where people were taken<span class="sub-h" data-when></span></h2></div>
+        <ul class="list" id="centres"></ul>
+      </section>
+      <section class="card fb" aria-labelledby="fb-h">
+        <div class="card-header"><h2 id="fb-h">Send feedback</h2></div>
+        <form id="fb-form" novalidate></form>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var period = "week";
+  var weekDays = D.week.days.map(function (d) { return d.day; });
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function date(iso) { return new Date(iso + "T12:00:00"); }
+  function fmtDay(iso) { var d = date(iso); return WD[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()]; }
+  function hm(min) { return [Math.floor(min / 60), "h " + (min % 60) + " m"]; }
+
+  // ----- R1: the one task on this page, first -----
+  function task() {
+    var due = D.missions.filter(function (m) { var st = SS.reportState(m); return st === "due" || st === "draft"; });
+    $("#task").hidden = !due.length;
+    if (!due.length) return;
+    var m = due[0];
+    $("#task").innerHTML = '<span class="lead">' + SS.icon("description") + '</span><span class="text"><b>' + due.length + ' field report' + (due.length > 1 ? "s" : "") + ' due</b>' +
+      '<span>' + D.types[m.type].label + ' · ' + SS.esc(m.landmark) + ' · completed ' + (m.completedOn || "").toLowerCase() + '</span></span>' +
+      '<a class="btn btn-filled" href="field-report.html?id=' + m.id + '">' + (SS.reportState(m) === "draft" ? "Finish report" : "Write report") + '</a>';
+  }
+
+  function render() {
+    var today = period === "today";
+    var days = today ? [D.todayDate] : weekDays.filter(function (d) { return d <= D.todayDate; });
+    var S = SS.stats(days);
+    // R10: say the week is still going; R9: dates come from the data, not typed in
+    $("#period-lbl").textContent = today ? fmtDay(D.todayDate) : fmtDay(weekDays[0]).replace(/ \w+$/, "") + " – " + fmtDay(D.todayDate) + ", so far";
+    document.querySelectorAll("[data-when]").forEach(function (e) { e.textContent = today ? "Today" : "This week"; });
+
+    // ----- Your numbers: the same six as Home -----
+    var f = hm(S.fieldMin);
+    $("#kpis").innerHTML = [
+      [S.alerts, "", "Alerts received"],
+      [S.accepted, "", "Missions accepted"],
+      [S.rescued, "", "People rescued"],
+      [S.responseMin == null ? "—" : S.responseMin, S.responseMin == null ? "" : "min", "Avg. response"],
+      [S.zones, "", "Zones covered"],
+      [f[0], f[1], "Time in field"]
+    ].map(function (k) {
+      return '<div class="kpi"><span class="value">' + k[0] + (k[1] ? '<small>' + k[1] + '</small>' : "") + '</span><span class="label">' + k[2] + '</span></div>';
+    }).join("");
+
+    // ----- Highlights for the same period, nothing that repeats a number above (R2) -----
+    var done = S.missions.filter(function (m) { return m.state === "completed"; });
+    var best = done.slice().sort(function (a, b) { return (b.rescued || 0) - (a.rescued || 0); })[0];
+    var worked = D.week.days.filter(function (d) { return days.indexOf(d.day) > -1 && d.responseMin != null; });
+    var fast = worked.slice().sort(function (a, b) { return a.responseMin - b.responseMin; })[0];
+    var items = [
+      best && best.rescued ? ["military_tech", "Most in one mission: <b>" + best.rescued + " people</b> · " + SS.esc(best.landmark)] : null,
+      !today && fast && worked.length > 1 ? ["speed", "Fastest day: <b>" + fast.short + ", " + fast.responseMin + " min</b> average response"] : null,
+      ["local_fire_department", "<b>" + D.today.streakDays + "-day</b> active streak"]
+    ].filter(Boolean);
+    $("#highlights").innerHTML = items.map(function (i) { return '<div class="hl">' + SS.icon(i[0]) + '<span>' + i[1] + '</span></div>'; }).join("");
+
+    // ----- Areas covered: one style for every outcome (R7) -----
+    var zones = SS.zonesOf(S.missions);
+    $("#zones").innerHTML = zones.length ? zones.map(function (z) {
+      var fin = z.missions.filter(function (m) { return m.state === "completed"; });
+      var saved = fin.reduce(function (t, m) { return t + (m.rescued || 0); }, 0), live = z.missions.length - fin.length;
+      var out = live ? ["In progress", ""] : saved ? [saved + " rescued", ""] : ["Supplies", "delivered"];
+      return '<li class="list-item"><span class="lead">' + SS.icon("location_on") + '</span><span class="text"><span class="primary body-m">' + SS.esc(z.name) + '</span>' +
+        '<span class="secondary">' + (z.district ? SS.esc(z.district) + ' · ' : '') + z.missions.map(function (m) { return SS.esc(m.landmark); }).join(", ") +
+        (z.missions.length > 1 ? ' · ' + z.missions.length + ' missions' : '') + '</span></span>' +
+        '<span class="out"><b>' + out[0] + '</b>' + out[1] + '</span></li>';
+    }).join("") : '<li class="empty-line">No missions in this period.</li>';
+
+    // ----- Where people were taken: shelters and named medical centres (R6) -----
+    var by = {};
+    done.filter(function (m) { return m.handover && m.handover !== "Stayed in place"; }).forEach(function (m) {
+      (by[m.handover] = by[m.handover] || { name: m.handover, people: 0, n: 0 }); by[m.handover].people += m.rescued || 0; by[m.handover].n++;
+    });
+    var ctrs = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.people - a.people; });
+    $("#centres").innerHTML = ctrs.length ? ctrs.map(function (c) {
+      var sh = D.shelters.filter(function (x) { return x.name === c.name; })[0], med = D.medical.filter(function (x) { return x.name === c.name; })[0];
+      return '<li class="list-item"><span class="lead">' + SS.icon(sh ? "home" : "local_hospital") + '</span><span class="text"><span class="primary body-m">' +
+        (sh ? '<a class="tlink" href="map.html?shelter=' + sh.id + '">' + SS.esc(c.name) + '</a>' : SS.esc(c.name)) + '</span>' +
+        '<span class="secondary">' + (sh ? "Shelter · " + sh.km + " km away" : med ? "Medical centre · " + SS.esc(med.area) : "") + '</span></span>' +
+        '<span class="out"><b>' + c.people + ' ' + (c.people === 1 ? "person" : "people") + '</b>' + c.n + ' trip' + (c.n > 1 ? "s" : "") + '</span></li>';
+    }).join("") : '<li class="empty-line">No one was handed over in this period.</li>';
+  }
+
+  // ----- Feedback: each topic goes to whoever can act on it (R3) -----
+  var TOPICS = [["Field issue", "report"], ["Teamwork", "groups"], ["Suggestion", "lightbulb"], ["The app", "smartphone"]];
+  var TO = { "Field issue": D.command.name, "Teamwork": D.command.name, "Suggestion": "the Safe Sphere team", "The app": "the Safe Sphere team" };
+  var fbN = 41;
+  function goes() {
+    var t = SS.forms.picked($("#fb-form"))[0];
+    $("#goes").textContent = t ? "Goes to " + TO[t] + "." : "Field issues and teamwork go to " + D.command.name + "; suggestions and app feedback go to the Safe Sphere team.";
+  }
+  function feedbackForm() {
+    $("#fb-form").innerHTML =
+      '<div class="q"><span class="label-l">What is it about?</span>' + SS.forms.chipSelect("topic", TOPICS) + '</div>' +
+      '<div class="field"><textarea id="fb-text" rows="3" placeholder="e.g. The north lane floods first; could alerts say so?"></textarea><label for="fb-text">Your feedback</label></div>' +
+      '<p class="goes" id="goes"></p>' +
+      '<div><button type="submit" class="btn btn-filled">' + SS.icon("send") + 'Send feedback</button></div>';
+    SS.forms.bindChips($("#fb-form"), true);
+    goes();
+  }
+  $("#fb-form").addEventListener("click", function (e) { if (e.target.closest(".chip")) setTimeout(goes, 0); });
+  $("#fb-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var topic = SS.forms.picked($("#fb-form"))[0], text = $("#fb-text").value.trim();
+    if (!topic || !text) { SS.snackbar(!topic ? "Choose what it's about." : "Write a line of feedback first."); (topic ? $("#fb-text") : $("#fb-form .chip")).focus(); return; }
+    var ref = "FB-2026-00" + (fbN++);
+    SS.forms.receipt("Feedback sent", "task_alt", [
+      ["Reference", '<span class="mono">' + ref + '</span>'],
+      ["Topic", SS.esc(topic)],
+      ["Message", SS.esc(text.length > 80 ? text.slice(0, 80) + "…" : text)],
+      ["Status", '<span class="status active">With ' + SS.esc(TO[topic]) + '</span>']
+    ], { label: "Back to Reports" });
+    feedbackForm();
+  });
+
+  $("#period").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-period]"); if (!b) return;
+    period = b.dataset.period;
+    document.querySelectorAll("[data-period]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
+    render();
+  });
+  document.addEventListener("ss:missions", function () { task(); render(); });
+
+  task(); render(); feedbackForm();
+});
+</script>
+</body>
+</html>

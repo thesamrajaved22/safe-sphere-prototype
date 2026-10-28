@@ -60,7 +60,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var photos;
 
   var OUTCOMES = [["All rescued", "task_alt"], ["Some rescued", "rule"], ["Not reached", "block"], ["Handed to another team", "group"]];
-  var HANDOVER = D.shelters.map(function (s) { return s.name; }).concat(["Medical facility", "Stayed in place", "Another team"]);
+  var HANDOVER = D.shelters.map(function (s) { return s.name; }).concat(D.medical.map(function (x) { return x.name; }), ["Stayed in place", "Another team"]);
 
   function summary() {
     var t = D.types[m.type];

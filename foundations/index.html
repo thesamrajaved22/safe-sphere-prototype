@@ -47,7 +47,7 @@
     <nav class="toc" aria-label="On this page">
       <a class="chip" href="#color">Colour</a><a class="chip" href="#type">Type</a><a class="chip" href="#shape">Shape &amp; elevation</a>
       <a class="chip" href="#buttons">Buttons</a><a class="chip" href="#priority">Priority &amp; status</a><a class="chip" href="#mission">Mission card</a>
-      <a class="chip" href="#stepper">Stepper</a><a class="chip" href="#inputs">Inputs</a><a class="chip" href="#patterns">Patterns</a><a class="chip" href="#sprint3">Map, shelters &amp; forms</a>
+      <a class="chip" href="#stepper">Stepper</a><a class="chip" href="#inputs">Inputs</a><a class="chip" href="#patterns">Patterns</a><a class="chip" href="#sprint3">Map, shelters &amp; forms</a><a class="chip" href="#roles">Mission limit</a><a class="chip" href="#reports">Reports &amp; history</a><a class="chip" href="#account">Profile &amp; settings</a><a class="chip" href="#auth">Sign in</a>
     </nav>
   </section>
 
@@ -256,6 +256,87 @@
     <p class="rule">${DO}<span>Desktop briefs; the phone navigates. Order: trip numbers → approach (with command's request) → hazards within 600 m of the line → on arrival → drop-off. Lines are labelled as straight-line guides.</span></p>
   </section>
 
+  <section class="fd-section card" id="roles">
+    <header><h2 class="title-l">Avatar &amp; mission limit (Sprint 4)</h2><p class="body-m muted">The app is for field responders only. A responder holds at most 3 active missions; a 4th needs command's approval, asked for from the app.</p></header>
+    <div class="fd-grid2">
+      <div class="stack-sm">
+        <div class="sub">Avatar (top right)</div>
+        <a class="avatar" href="#roles" aria-label="Profile">GH</a>
+        <p class="rule">${DO}<span>The avatar opens the Profile screen (Log out lives there). No account menu: Settings is in the rail.</span></p>
+      </div>
+      <div class="stack-sm">
+        <div class="sub">The Accept slot (cards and Mission details)</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn btn-filled">Accept</button>
+          <button class="btn btn-filled" title="At 3 active missions">Ask command</button>
+          <button class="btn btn-outlined">Cancel request</button>
+        </div>
+        <p class="body-s muted">Under 3 active → Accept (with Undo). At 3 → Ask command (sends a request; Undo). Request sent → Cancel request.</p>
+        <p class="rule">${DO}<span>Same slot, same size: the card never reflows. The Missions › Available hint says why Accept changed.</span></p>
+        <div class="sub">Home strip with more than one active mission</div>
+        <p class="body-m">Medical help · 14 people <span class="status active">En route</span><br><span class="muted">Baitherkhana, Gauzganj · 1.2 km</span> <a href="#roles" style="color:var(--md-sys-color-primary);font-weight:500;text-decoration:none">+2 more active</a></p>
+        <p class="rule">${DO}<span>Shows the mission furthest along; the rest are one click away on Missions › Active. Same height with 0, 1 or 3 missions.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="fd-section card" id="reports">
+    <header><h2 class="title-l">Reports &amp; history (Sprint 4)</h2><p class="body-m muted">Your own numbers only. Everything is counted from the mission records (<span class="mono">SS.stats(days)</span>), so Home, Reports and Mission history never disagree.</p></header>
+    <div class="fd-grid2">
+      <div class="stack-sm">
+        <div class="sub">Reports content</div>
+        <p class="rule">${DO}<span>Order: the one task (report due) → six numbers (same as Home) → a row of highlights that never repeat a number → Areas covered | Where people were taken | Send feedback in equal-height columns. Everything follows Today / This week. Feedback names its recipient: field issues and teamwork go to command, suggestions and the app go to the Safe Sphere team.</span></p>
+      </div>
+      <div class="stack-sm">
+        <div class="sub">History row</div>
+        <p class="body-m">Type · landmark → place · ID │ outcome → handover · times │ report status │ one action</p>
+        <p class="rule">${DO}<span>Grouped by day (Today, Yesterday, then dates), newest first. The only filled button in a row is "Write report" when one is due; submitted reports get a text "View report".</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="fd-section card" id="account">
+    <header><h2 class="title-l">Profile &amp; settings (Sprint 4)</h2><p class="body-m muted">Settings is one page of rows; Profile separates what you can edit from what your organisation verified.</p></header>
+    <div class="fd-grid2">
+      <div class="stack-sm">
+        <div class="sub">Settings row</div>
+        <div class="card" style="padding:0 var(--space-5)">
+          <div style="display:flex;align-items:center;gap:16px;padding:12px 0;min-height:64px"><span style="flex:1;display:grid"><span class="body-l">SMS alerts</span><span class="body-m muted">Backup when data is weak</span></span>
+            <label class="switch" aria-label="SMS alerts"><input type="checkbox" checked><span class="track"><span class="thumb"><span class="icon" aria-hidden="true">check</span></span></span></label></div>
+          <div style="display:flex;align-items:center;gap:16px;padding:12px 0;min-height:64px;border-top:1px solid var(--md-sys-color-outline-variant)"><span style="flex:1" class="body-l">Alert sound</span>
+            <select class="select" style="width:220px" aria-label="Alert sound"><option>Siren</option><option>Three beeps</option></select></div>
+        </div>
+        <p class="rule">${DO}<span>Title + one line saying what it does; control on the right. Compact <span class="mono">.select</span> is 40 px (forms use the 56 px <span class="mono">.field</span>). Every way to reach the responder defaults ON; turning one off says what they lose, with Undo. At least one of push / SMS always stays on. Critical alerts are a locked row.</span></p>
+      </div>
+      <div class="stack-sm">
+        <div class="sub">Editable vs verified</div>
+        <p class="rule">${DO}<span>Personal details edit in place (Save / Cancel, Save has Undo); the emergency contact must be someone else's number. Verified fields are read-only with a lock and say who can change them.</span></p>
+        <p class="rule">${DO}<span>Irreversible account actions confirm first: Log out, sign out another device, turn off two-step sign-in.</span></p>
+        <p class="rule dont">${DONT}<span>No page-level "Save changes" next to per-card Edit buttons (the PDF had both).</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="fd-section card" id="auth">
+    <header><h2 class="title-l">Sign in, sign up &amp; verification (Sprint 4)</h2><p class="body-m muted">Signed-out pages use <span class="mono">&lt;body data-shell="none"&gt;</span>: no rail, top bar or SOS; dialogs and snackbars still work. Brand panel on the left (<span class="mono">--ss-brand-deep</span>), one form on the right.</p></header>
+    <div class="fd-grid2">
+      <div class="stack-sm">
+        <div class="sub">6-digit code (in a dialog, as in the Final PDF)</div>
+        <div style="display:flex;gap:8px">
+          <input aria-label="Digit 1" value="1" style="width:48px;height:56px;text-align:center;font:var(--md-sys-typescale-headline-small);border:1px solid var(--md-sys-color-outline);border-radius:var(--md-sys-shape-corner-small);background:var(--md-sys-color-surface-container-lowest);color:var(--md-sys-color-on-surface)">
+          <input aria-label="Digit 2" value="2" style="width:48px;height:56px;text-align:center;font:var(--md-sys-typescale-headline-small);border:2px solid var(--md-sys-color-primary);border-radius:var(--md-sys-shape-corner-small);background:var(--md-sys-color-surface-container-lowest);color:var(--md-sys-color-on-surface)">
+          <input aria-label="Digit 3" style="width:48px;height:56px;border:1px solid var(--md-sys-color-outline);border-radius:var(--md-sys-shape-corner-small);background:var(--md-sys-color-surface-container-lowest)">
+        </div>
+        <p class="rule">${DO}<span>Typing moves to the next box, Backspace goes back, a pasted code fills all six. Resend unlocks after 30 s. A wrong code says so and how many tries are left; after 3, ask for a new code.</span></p>
+      </div>
+      <div class="stack-sm">
+        <div class="sub">Flows</div>
+        <p class="rule">${DO}<span>Log in → code (two-step is on by default) → Home. Sign up → email code → "Your profile is under review" with the 4 steps; no access until approved. Forgot password → code → new password → "Password changed" → Log in.</span></p>
+        <p class="rule dont">${DONT}<span>No "You're all set! Sign up" after registering (audit M7): the account isn't usable until the organisation approves it.</span></p>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <script>
@@ -348,8 +429,8 @@ document.addEventListener("DOMContentLoaded", function () {
       '<span class="cap-row"><span class="capacity' + (s.free === 0 ? " full" : s.free / s.cap < .15 ? " low" : "") + '"><span style="width:' + pct + '%"></span></span>' + s.free + ' of ' + s.cap + ' free · ' + s.updated + '</span></div>';
   }).join("");
   $("#qh-demo").innerHTML =
-    '<div class="card qh-sos"><span class="qh-icon">' + SS.icon("sos") + '</span><span class="qh-text"><span class="qh-title">SOS: you or your team need help now</span><span class="qh-desc">Press and hold for 2 seconds.</span></span><button class="btn btn-error sos-hold" id="demo-sos">' + SS.icon("sos") + 'Hold to send SOS</button></div>' +
-    '<a class="card qh-tile" href="#sprint3"><span class="qh-icon">' + SS.icon("group_add") + '</span><span class="qh-text"><span class="qh-title">Request backup</span><span class="qh-desc">Boat, medical team, ambulance</span></span>' + SS.icon("add", "qh-go") + '</a>';
+    '<div class="card qh-sos"><span class="qh-icon">' + SS.icon("sos") + '</span><span class="qh-text"><span class="qh-title">SOS: you or your team need help now</span><span class="qh-desc">Press and hold for 2 seconds.</span></span><button class="btn btn-error sos-hold" id="demo-sos">Hold to send SOS</button></div>' +
+    '<a class="card qh-tile" href="#sprint3"><span class="qh-icon">' + SS.icon("group_add") + '</span><span class="qh-text"><span class="qh-title">Request backup</span><span class="qh-desc">Boat, medical team, ambulance</span></span>' + SS.icon("chevron_right", "qh-go") + '</a>';
   SS.bindSos($("#demo-sos"));
   $("#chips-demo").innerHTML = SS.forms.chipSelect("hz", [["Flooded road", "flood"], ["Road blocked", "block"], ["Live wires", "bolt"]]);
   SS.forms.bindChips($("#chips-demo"));

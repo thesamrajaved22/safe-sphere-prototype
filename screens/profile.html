@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Who you are (editable) and what your organisation verified (locked). One Save per card, no page-level Save */
+  .pf { display: grid; gap: var(--space-5); }
+  .pf-head { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-5); }
+  .pf-avatar { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; flex: none;
+               background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font: var(--md-sys-typescale-headline-medium); }
+  .pf-head .who { display: grid; gap: 2px; flex: 1; min-width: 0; }
+  .pf-head h2 { font: var(--md-sys-typescale-headline-small); }
+  .pf-head .meta { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); margin: 0; }
+  .facts dt { font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); }
+  .facts dd { margin: 2px 0 0; font: var(--md-sys-typescale-body-large); overflow-wrap: anywhere; }
+  .facts dd .muted { font: var(--md-sys-typescale-body-medium); }
+  @media (max-width: 760px) { .facts { grid-template-columns: 1fr 1fr; } }
+  .edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+  .edit-grid .sub-h { grid-column: 1 / -1; font: var(--md-sys-typescale-title-small); margin-top: var(--space-2); }
+  .acts { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+  .err { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-error); display: flex; align-items: center; gap: 4px; padding: 0 16px; }
+  .err .icon { font-size: 16px; }
+  .invalid input { border-color: var(--md-sys-color-error); }
+  .locked-note { display: flex; align-items: center; gap: var(--space-2); font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); margin-top: var(--space-4); }
+  .locked-note .icon { font-size: 18px; }
+  .card-header .lock { display: inline-flex; align-items: center; gap: 4px; font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); }
+  .card-header .lock .icon { font-size: 16px; }
+  .signout { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+  .signout .text { flex: 1; display: grid; }
+  .signout .text span { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .pf-head .status::before { display: none; }   /* the tick icon replaces the dot */
+  .pf-head .status .icon { font-size: 16px; }
+  .btn-danger { box-shadow: inset 0 0 0 1px var(--md-sys-color-outline); color: var(--md-sys-color-error); background: transparent; }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="" data-title="Profile">
+<main id="page">
+  <div class="pf">
+    <section class="card pf-head" id="head"></section>
+
+    <section class="card" aria-labelledby="pi-h">
+      <div class="card-header"><h2 id="pi-h">Personal information</h2><button class="btn btn-outlined" id="edit">Edit</button></div>
+      <div id="personal"></div>
+    </section>
+
+    <section class="card" aria-labelledby="ver-h">
+      <div class="card-header"><h2 id="ver-h">Verification</h2><span class="lock"><span class="icon" aria-hidden="true">lock</span>Locked</span></div>
+      <dl class="facts" id="verified"></dl>
+      <p class="locked-note"><span class="icon" aria-hidden="true">info</span><span id="lock-note"></span></p>
+    </section>
+
+    <section class="card signout">
+      <span class="text"><b class="title-s">Log out of this computer</b><span>You'll stop getting alerts here until you sign in again.</span></span>
+      <button class="btn btn-danger" id="logout"><span class="icon" aria-hidden="true">logout</span>Log out</button>
+    </section>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, R = D.responder, $ = function (s) { return document.querySelector(s); };
+  var editing = false;
+
+  function head() {
+    $("#head").innerHTML = '<span class="pf-avatar" aria-hidden="true">' + R.initials + '</span>' +
+      '<span class="who"><h2>' + SS.esc(R.name) + '</h2><span class="meta">' + SS.esc(R.role) + ' · ' + SS.esc(R.org) + ' · <span class="mono">' + R.id + '</span></span>' +
+      '<span class="meta">' + SS.esc(R.zone) + '</span></span>' +
+      '<span class="status done">' + SS.icon("verified", "sm") + R.verification.status + '</span>';
+  }
+
+  // ----- Personal information: view, or edit in place (Save / Cancel; Save has Undo) -----
+  function personal() {
+    var c = R.emergencyContact;
+    $("#edit").hidden = editing;
+    if (!editing) {
+      $("#personal").innerHTML = '<dl class="facts">' +
+        '<div><dt>Name</dt><dd>' + SS.esc(R.name) + '</dd></div>' +
+        '<div><dt>Email</dt><dd>' + SS.esc(R.email) + '</dd></div>' +
+        '<div><dt>Phone</dt><dd>' + SS.esc(R.phone) + '</dd></div>' +
+        '<div><dt>Emergency contact</dt><dd>' + SS.esc(c.name) + ' <span class="muted">(' + SS.esc(c.relation) + ')</span></dd></div>' +
+        '<div><dt>Emergency contact phone</dt><dd>' + SS.esc(c.phone) + '</dd></div>' +
+      '</dl>';
+      return;
+    }
+    var f = function (id, label, val, type) { return '<div class="field" id="q-' + id + '"><input id="' + id + '" type="' + (type || "text") + '" value="' + SS.esc(val) + '"><label for="' + id + '">' + label + '</label></div>'; };
+    $("#personal").innerHTML = '<form id="pf-form" novalidate><div class="edit-grid">' +
+      f("p-name", "Name", R.name) + f("p-email", "Email", R.email, "email") + f("p-phone", "Phone", R.phone, "tel") + '<span></span>' +
+      '<span class="sub-h">Emergency contact · someone other than you</span>' +
+      f("p-cname", "Name", c.name) + f("p-crel", "Relation", c.relation) + f("p-cphone", "Phone", c.phone, "tel") +
+      '</div><div class="acts"><button type="submit" class="btn btn-filled">Save</button><button type="button" class="btn btn-text" id="cancel">Cancel</button></div></form>';
+    $("#p-name").focus();
+    $("#cancel").onclick = function () { editing = false; personal(); };
+    $("#pf-form").onsubmit = save;
+  }
+
+  function flag(id, msg) { var b = $("#q-" + id); b.classList.add("invalid"); var e = document.createElement("span"); e.className = "err"; e.innerHTML = SS.icon("error") + msg; b.appendChild(e); }
+  function save(e) {
+    e.preventDefault();
+    document.querySelectorAll(".invalid").forEach(function (n) { n.classList.remove("invalid"); });
+    document.querySelectorAll(".err").forEach(function (n) { n.remove(); });
+    var v = function (id) { return $("#" + id).value.trim(); };
+    var digits = function (s) { return s.replace(/\D/g, "").length; };
+    var bad = [];
+    if (!v("p-name")) { flag("p-name", "Enter your name"); bad.push("p-name"); }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("p-email"))) { flag("p-email", "Enter an email like name@ndrf.gov.in"); bad.push("p-email"); }
+    if (digits(v("p-phone")) < 10) { flag("p-phone", "Enter a phone number with at least 10 digits"); bad.push("p-phone"); }
+    if (!v("p-cname")) { flag("p-cname", "Enter who we should contact"); bad.push("p-cname"); }
+    if (digits(v("p-cphone")) < 10) { flag("p-cphone", "Enter their phone number"); bad.push("p-cphone"); }
+    else if (v("p-cphone").replace(/\D/g, "") === v("p-phone").replace(/\D/g, "")) { flag("p-cphone", "Use someone else's number, not your own"); bad.push("p-cphone"); }
+    if (bad.length) { $("#" + bad[0]).focus(); return; }
+
+    var before = { name: R.name, email: R.email, phone: R.phone, emergencyContact: R.emergencyContact, initials: R.initials };
+    R.name = v("p-name"); R.email = v("p-email"); R.phone = v("p-phone");
+    R.emergencyContact = { name: v("p-cname"), relation: v("p-crel"), phone: v("p-cphone") };
+    R.initials = R.name.split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+    SS.saveProfile({ name: R.name, email: R.email, phone: R.phone, emergencyContact: R.emergencyContact });
+    editing = false; refresh();
+    SS.snackbar("Profile saved. Command sees the new details.", "Undo", function () {
+      Object.keys(before).forEach(function (k) { R[k] = before[k]; });
+      SS.saveProfile({ name: R.name, email: R.email, phone: R.phone, emergencyContact: R.emergencyContact });
+      refresh();
+    });
+  }
+
+  // ----- Verification: set by your organisation, so it's read-only here -----
+  function verified() {
+    var V = R.verification;
+    $("#verified").innerHTML = [
+      ["Organisation", R.org], ["Role", R.role], ["Operational zone", R.zone],
+      ["ID document", V.document], ["Status", V.status + ' <span class="muted">· ' + V.verifiedOn + '</span>'], ["Assigned admin", R.admin]
+    ].map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + (r[0] === "Status" ? r[1] : SS.esc(r[1])) + '</dd></div>'; }).join("");
+    $("#lock-note").textContent = "Verified by your organisation. To change these, ask " + R.admin + ".";
+  }
+
+  function refresh() {
+    head(); personal();
+    var av = document.querySelector(".top-bar .avatar"); if (av) av.textContent = R.initials;
+  }
+
+  $("#edit").onclick = function () { editing = true; personal(); };
+
+  // Log out stops alerts on this device: ask first (irreversible until you sign in)
+  $("#logout").onclick = function () {
+    SS.dialog('<h2>Log out?</h2><p class="supporting">You\'ll stop getting mission alerts and SOS updates on this computer until you sign in again. Your phone stays signed in.</p>' +
+      '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-error" id="do-logout">Log out</button></div>');
+    $("#do-logout").onclick = function () { location.href = "auth.html#login"; };
+  };
+
+  refresh(); verified();
+});
+</script>
+</body>
+</html>

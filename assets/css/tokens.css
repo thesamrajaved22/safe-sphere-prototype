@@ -45,6 +45,10 @@
   --md-sys-color-scrim: #000000;
   --md-sys-color-shadow: #000000;
 
+  /* Brand colours from the Final PDF (signed-out screens). Same in both themes */
+  --ss-brand-deep: #012f13;
+  --ss-brand-tint: #e2f0cc;
+
   /* Extended: SOS. Solid red with white text in BOTH themes (not redefined under dark):
      M3's dark error role is pale pink, which doesn't read as an emergency action (audit A2) */
   --ss-sos: #ba1a1a;

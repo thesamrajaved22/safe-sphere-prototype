@@ -13,19 +13,53 @@ window.SS_DATA = {
     email: "gautham.haran@ndrf.gov.in",
     phone: "+91 94723 58650",
     admin: "Anand Verma",
+    // Profile: the PDF repeated the responder's own number as the emergency contact (audit M9)
+    emergencyContact: { name: "Priya Haran", relation: "Sister", phone: "+91 98765 22041" },
+    verification: { status: "Verified", document: "NDRF ID card", verifiedOn: "12 Oct 2026", by: "Anand Verma" },
+    // Settings › Signed-in devices
+    devices: [
+      { id: "d1", name: "This computer", detail: "Chrome on macOS · Barabanki", when: "Active now", current: true },
+      { id: "d2", name: "Pixel 7", detail: "Safe Sphere app · Barabanki", when: "Last active 2 h ago" }
+    ],
     location: { lat: 26.9268, lng: 81.1952, accuracy: 8 }
   },
 
   command: { name: "Barabanki Command", officer: "Anand Verma", phone: "+91 52482 22010" },
 
+  // "Today" in the sample data is Thu 29 Oct 2026. Missions carry the day they were accepted (`day`),
+  // so Home, Reports and Mission history count the same records (audit M1)
+  todayDate: "2026-10-29",
+
   today: {
-    alerts: 12, accepted: 6, rescued: 5,
+    alerts: 12, accepted: 4, rescued: 5,
     responseMin: 17, responseDeltaMin: -3,
-    zones: 4, fieldTime: "2 h 10 m", streakDays: 3,
+    fieldTime: "2 h 10 m", streakDays: 3,
     updated: "Updated 1 min ago",
     // change vs. yesterday (response time has its own field above)
     deltas: { alerts: 3, accepted: 1, rescued: 2, zones: 0, fieldMin: 25 }
   },
+
+  // This week (Mon 26 Oct – Sun 1 Nov). Per-day figures that aren't mission records;
+  // missions accepted / completed, people rescued and zones covered are counted from `missions` by `day`.
+  // Mon was a day off (the streak is Tue–Thu); Fri–Sun haven't happened yet (null)
+  week: {
+    label: "26 Oct – 1 Nov",
+    days: [
+      { day: "2026-10-26", short: "Mon", alerts: 0,  responseMin: null, fieldMin: 0 },
+      { day: "2026-10-27", short: "Tue", alerts: 9,  responseMin: 23,   fieldMin: 110 },
+      { day: "2026-10-28", short: "Wed", alerts: 10, responseMin: 20,   fieldMin: 155 },
+      { day: "2026-10-29", short: "Thu", alerts: 12, responseMin: 17,   fieldMin: 130 },
+      { day: "2026-10-30", short: "Fri", alerts: null },
+      { day: "2026-10-31", short: "Sat", alerts: null },
+      { day: "2026-11-01", short: "Sun", alerts: null }
+    ]
+  },
+
+  // Medical centres people can be handed over to (with the shelters, these are the handover options)
+  medical: [
+    { name: "Gauzganj PHC", area: "Kursi Road, Gauzganj", km: 1.6 },
+    { name: "District Hospital", area: "Barabanki town", km: 7.8 }
+  ],
 
   commandMessages: [
     { kind: "warn", text: "Avoid Karkari bridge — water over the deck", min: 4, from: "Anand Verma" },
@@ -49,7 +83,7 @@ window.SS_DATA = {
 
   missions: [
     {
-      id: "MSN-2025-0123", state: "active", stage: 1, etaMin: 6,
+      id: "MSN-2025-0123", state: "active", stage: 1, etaMin: 6, day: "2026-10-29",
       type: "medical", priority: "critical",
       people: 14, vulnerable: "4 elderly",
       area: "Baitherkhana, Gauzganj", landmark: "St Mary's High School",
@@ -106,7 +140,7 @@ window.SS_DATA = {
       note: "Drinking water and dry food requested."
     },
     {
-      id: "MSN-2025-0119", state: "completed", stage: 3,
+      id: "MSN-2025-0119", state: "completed", stage: 3, day: "2026-10-28",
       type: "evacuation", priority: "critical",
       people: 10, vulnerable: "7 disabled",
       area: "Church Street, Bihara", landmark: "Eldeco Disabled Society",
@@ -117,7 +151,7 @@ window.SS_DATA = {
       report: "due"
     },
     {
-      id: "MSN-2025-0117", state: "completed", stage: 3,
+      id: "MSN-2025-0117", state: "completed", stage: 3, day: "2026-10-23",
       type: "boat", priority: "high",
       people: 8, vulnerable: "",
       area: "Dumri, Sarwa", landmark: "Dumri Ghat",
@@ -128,8 +162,55 @@ window.SS_DATA = {
       // field report already submitted (shown read-only)
       report: { ref: "FR-2026-0117", submitted: "23 Oct, 18:05", outcome: "All rescued", rescued: 8, handover: "Civic Sports Centre",
                 summary: "Family of eight on a rooftop at Dumri Ghat. Reached by boat, all moved to Civic Sports Centre. One child treated for a minor cut on site.", followUp: false }
+    },
+    // Earlier today (Thu) — reports submitted
+    {
+      id: "MSN-2025-0122", state: "completed", stage: 3, day: "2026-10-29",
+      type: "medical", priority: "high",
+      people: 2, vulnerable: "1 pregnant woman",
+      area: "Kursi Road, Gauzganj", landmark: "Gauzganj PHC",
+      lat: 26.9255, lng: 81.1790, distanceKm: 1.6, reportedMin: 380,
+      note: "Pregnant woman and her mother moved to the PHC by boat.",
+      completedLabel: "Today · 2 rescued", completedOn: "Today",
+      times: ["11:20", "11:24", "11:41", "12:30"], rescued: 2, handover: "Gauzganj PHC",
+      report: { ref: "FR-2026-0122", submitted: "Today, 12:44", outcome: "All rescued", rescued: 2, handover: "Gauzganj PHC", summary: "Reached by boat from the north lane. Both moved to Gauzganj PHC; mother checked by the duty nurse." }
+    },
+    {
+      id: "MSN-2025-0121", state: "completed", stage: 3, day: "2026-10-29",
+      type: "supplies", priority: "low",
+      people: 6, vulnerable: "",
+      area: "Mandro, Narkopi", landmark: "Mandro Primary School",
+      lat: 26.9160, lng: 81.2460, distanceKm: 5.3, reportedMin: 470,
+      note: "Drinking water and dry rations delivered to six families.",
+      completedLabel: "Today · supplies delivered", completedOn: "Today",
+      times: ["09:48", "09:52", "10:21", "10:58"], rescued: 0, handover: "Stayed in place",
+      report: { ref: "FR-2026-0121", submitted: "Today, 11:06", outcome: "Handed to another team", rescued: 0, handover: "Stayed in place", summary: "Water and rations for six families. No one needed to move; local volunteer will report if water rises." }
+    },
+    {
+      id: "MSN-2025-0120", state: "completed", stage: 3, day: "2026-10-29",
+      type: "evacuation", priority: "high",
+      people: 3, vulnerable: "1 elderly",
+      area: "Dumri, Sarwa", landmark: "Dumri Ghat Road",
+      lat: 26.9530, lng: 81.1540, distanceKm: 4.4, reportedMin: 560,
+      note: "Elderly man and two relatives moved from a flooded ground floor.",
+      completedLabel: "Today · 3 rescued", completedOn: "Today",
+      times: ["08:15", "08:19", "08:52", "09:30"], rescued: 3, handover: "Community Hall",
+      report: { ref: "FR-2026-0120", submitted: "Today, 09:41", outcome: "All rescued", rescued: 3, handover: "Community Hall", summary: "Three people moved by boat to Community Hall. Elderly man needed help on the steps; no injuries." }
+    },
+    // Tue
+    {
+      id: "MSN-2025-0118", state: "completed", stage: 3, day: "2026-10-27",
+      type: "boat", priority: "critical",
+      people: 4, vulnerable: "2 children",
+      area: "Sarwa, Sarwa Block", landmark: "Sarwa Bazaar",
+      lat: 26.9590, lng: 81.1630, distanceKm: 4.1, reportedMin: 3300,
+      note: "Family of four on a shop roof. Moved by boat to Civic Sports Centre.",
+      completedLabel: "Tue · 4 rescued", completedOn: "Tue 27 Oct",
+      times: ["15:05", "15:09", "15:47", "16:35"], rescued: 4, handover: "Civic Sports Centre",
+      report: { ref: "FR-2026-0118", submitted: "Tue 27 Oct, 17:02", outcome: "All rescued", rescued: 4, handover: "Civic Sports Centre", summary: "Family of four on the roof of a shop at Sarwa Bazaar. All moved by boat; children were cold but unhurt." }
     }
   ],
+
 
   // Flood extent (mock) — shown by "View flood map" on Home
   floodZones: [
