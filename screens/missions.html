@@ -12,7 +12,7 @@
 <style>
   .mission-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: var(--space-4); }
   @media (max-width: 720px) { .mission-grid { grid-template-columns: 1fr; } }
-  .active-card { display: grid; gap: var(--space-5); }
+  .active-card .body { gap: var(--space-4); }
 </style>
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/app.js"></script>
@@ -38,7 +38,7 @@
 document.addEventListener("DOMContentLoaded", function () {
   var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
   var data = D.missions.slice();
-  var filters = { priority: [], type: [] };
+  var filters = { priority: [], type: [], distance: [] };
   var tab = (location.hash || "#active").slice(1);
   var HINTS = {
     active: "Missions you've accepted. Move each one forward with its next step.",
@@ -52,22 +52,50 @@ document.addEventListener("DOMContentLoaded", function () {
         return '<button role="menuitemcheckbox" aria-checked="false" data-value="' + o[0] + '">' + SS.icon("check") + o[1] + '</button>';
       }).join("") + '</div></div>';
   }
-  $("#filters").innerHTML =
-    chipMenu("Urgency", [["critical", "Critical"], ["high", "High"], ["low", "Low"]]) +
-    chipMenu("Alert type", Object.keys(D.types).map(function (k) { return [k, D.types[k].label]; }));
-  SS.filterMenu($("#filters").children[0], function (on) { filters.priority = on; render(); });
-  SS.filterMenu($("#filters").children[1], function (on) { filters.type = on; render(); });
+  // Rebuilt on Clear so every menu resets. Clear keeps its slot (visibility) so the row never shifts.
+  function buildFilters() {
+    $("#filters").innerHTML =
+      chipMenu("Urgency", [["critical", "Critical"], ["high", "High"], ["low", "Low"]]) +
+      chipMenu("Alert type", Object.keys(D.types).map(function (k) { return [k, D.types[k].label]; })) +
+      chipMenu("Distance", [["3", "Within 3 km"], ["5", "Within 5 km"]]) +
+      '<button class="chip" id="clear-filters">' + SS.icon("close") + 'Clear</button>';
+    ["priority", "type", "distance"].forEach(function (k, i) {
+      SS.filterMenu($("#filters").children[i], function (on) { filters[k] = on; render(); });
+    });
+    $("#clear-filters").onclick = clearFilters;
+  }
+  function clearFilters() { filters = { priority: [], type: [], distance: [] }; buildFilters(); render(); }
+  function filtered() { return filters.priority.length + filters.type.length + filters.distance.length > 0; }
+  buildFilters();
+
+  // Filled button = the mission's next step (same labels as Home and Mission details).
+  // Completing needs the confirm dialog, so that step opens Mission details.
+  var NEXT = [["Start route", "near_me"], ["Mark on scene", "pin_drop"], ["Complete mission", "task_alt"]];
+  function nextStep(m, href) {
+    var n = NEXT[Math.min(m.stage, 2)];
+    return m.stage < 2
+      ? '<button class="btn btn-filled" data-next="' + m.id + '">' + SS.icon(n[1]) + n[0] + '</button>'
+      : '<a class="btn btn-filled" href="' + href + '">' + SS.icon(n[1]) + n[0] + '</a>';
+  }
 
   function activeCard(m) {
-    var t = D.types[m.type];
-    return '<article class="card active-card">' +
-      '<div class="row">' + SS.priorityChip(m.priority) + '<h3 class="title-l">' + t.label + ' · ' + m.people + ' people</h3>' + SS.statusChip(m) +
-        '<span class="body-s muted mono" style="margin-left:auto">' + m.id + '</span></div>' +
-      '<p class="body-m muted">' + SS.esc(m.landmark) + ', ' + SS.esc(m.area) + ' · ' + m.distanceKm + ' km · reported ' + SS.ago(m.reportedMin) + '</p>' +
+    var t = D.types[m.type], href = 'mission-details.html?id=' + m.id;
+    return '<article class="mission active-card ' + m.priority + '" data-id="' + m.id + '"><div class="band" aria-hidden="true"></div><div class="body">' +
+      '<div class="row"><h3 class="title-l">' + t.label + ' · ' + m.people + (m.peoplePlus ? '+' : '') + ' people</h3>' + SS.priorityChip(m.priority) +
+        '<span class="body-s muted mono" style="margin-left:auto;text-align:right">Mission ID: ' + m.id + '<br>' + SS.coords(m.lat, m.lng) + '</span></div>' +
+      '<div class="facts">' +
+        (m.vulnerable ? '<span class="fact">' + SS.icon("group") + SS.esc(m.vulnerable) + '</span>' : '') +
+        '<span class="fact">' + SS.icon("location_on") + SS.esc(m.area) + '</span>' +
+        '<span class="fact">' + SS.icon("apartment") + SS.esc(m.landmark) + '</span>' +
+        '<span class="fact">' + SS.icon("near_me") + m.distanceKm + ' km</span>' +
+        '<span class="fact">' + SS.icon("schedule") + SS.ago(m.reportedMin) + '</span>' +
+      '</div>' +
+      '<p class="note">' + SS.esc(m.note) + '</p>' +
       SS.stepper(m) +
-      '<div class="row"><a class="btn btn-filled" href="mission-details.html?id=' + m.id + '">Open mission</a>' +
-      '<a class="btn btn-outlined" href="mission-details.html?id=' + m.id + '#navigate">' + SS.icon("near_me") + 'Navigate</a></div>' +
-      '</article>';
+      '<div class="foot">' + nextStep(m, href) +
+        '<a class="btn btn-outlined" href="' + href + '#navigate">' + SS.icon("near_me") + 'Navigate</a>' +
+        '<a class="btn btn-text" href="' + href + '">Open mission</a></div>' +
+      '</div></article>';
   }
 
   function render() {
@@ -77,18 +105,22 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     $("#hint").textContent = HINTS[tab];
     $("#filters").style.visibility = tab === "available" ? "visible" : "hidden";
+    $("#clear-filters").style.visibility = tab === "available" && filtered() ? "visible" : "hidden";
 
     var list = data.filter(function (m) { return m.state === tab; });
     if (tab === "available") {
+      var maxKm = filters.distance.length ? Math.max.apply(null, filters.distance.map(Number)) : Infinity;
       list = list.filter(function (m) {
-        return (!filters.priority.length || filters.priority.indexOf(m.priority) > -1) && (!filters.type.length || filters.type.indexOf(m.type) > -1);
+        return (!filters.priority.length || filters.priority.indexOf(m.priority) > -1) && (!filters.type.length || filters.type.indexOf(m.type) > -1) && m.distanceKm <= maxKm;
       }).sort(function (a, b) { return D.priorities[a.priority].rank - D.priorities[b.priority].rank || a.reportedMin - b.reportedMin; });
     }
 
     if (!list.length) {
       var empty = {
         active: ["assignment_turned_in", "No active missions", "Accept an alert and it will appear here with its next step.", '<a class="btn btn-tonal" href="#available" data-goto="available">Browse available alerts</a>'],
-        available: ["notifications_none", "No open alerts", "New alerts near you will appear here.", ""],
+        available: filtered()
+          ? ["filter_alt_off", "No alerts match these filters", "Try a wider distance or another urgency.", '<button class="btn btn-tonal" data-clear>Clear filters</button>']
+          : ["notifications_none", "No open alerts", "New alerts near you will appear here.", ""],
         completed: ["history", "No completed missions yet", "Completed missions and reports will appear here.", ""]
       }[tab];
       $("#list").innerHTML = '<div class="card empty">' + SS.icon(empty[0]) + '<h3>' + empty[1] + '</h3><p>' + empty[2] + '</p>' + empty[3] + '</div>';
@@ -106,6 +138,16 @@ document.addEventListener("DOMContentLoaded", function () {
   $("#list").addEventListener("click", function (e) {
     var g = e.target.closest("[data-goto]");
     if (g) { e.preventDefault(); tab = g.dataset.goto; history.replaceState(null, "", "#" + tab); render(); return; }
+    if (e.target.closest("[data-clear]")) { clearFilters(); return; }
+    var nx = e.target.closest("[data-next]");
+    if (nx) {
+      var a = data.filter(function (x) { return x.id === nx.dataset.next; })[0], prev = a.stage;
+      a.times = a.times || [null, null, null, null];
+      a.stage++; a.times[a.stage] = new Date().toTimeString().slice(0, 5);
+      render();
+      SS.snackbar("Marked " + D.stages[a.stage] + ". Command notified.", "Undo", function () { a.times[a.stage] = null; a.stage = prev; render(); });
+      return;
+    }
     var b = e.target.closest("[data-accept]"); if (!b) return;
     var m = data.filter(function (x) { return x.id === b.dataset.accept; })[0];
     m.state = "active"; m.stage = 0; m.times = [new Date().toTimeString().slice(0, 5), null, null, null];

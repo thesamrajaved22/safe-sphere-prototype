@@ -93,13 +93,15 @@
       actions = '<a class="btn btn-text" href="' + ROOT + "screens/mission-details.html?id=" + m.id + '">View report</a>';
     }
     return '' +
-      '<article class="mission ' + m.priority + '" data-id="' + m.id + '">' +
+      '<article class="mission ' + (m.state === "completed" ? "done" : m.priority) + '" data-id="' + m.id + '">' +
         '<div class="band" aria-hidden="true"></div>' +
         '<div class="body">' +
           '<div class="head">' +
             '<h3 class="type">' + SS.icon(t.icon) + t.label + "</h3>" +
-            SS.priorityChip(m.priority) +
+            // Completed: urgency is history, so it's quiet text and the band stays neutral
+            (m.state === "completed" ? '<span class="body-s muted">' + D.priorities[m.priority].label + " priority</span>" : SS.priorityChip(m.priority)) +
             (opts.status ? SS.statusChip(m) : "") +
+            (m.state === "completed" ? '<span class="body-s muted mono" style="margin-left:auto">Mission ID: ' + m.id + "</span>" : "") +
           "</div>" +
           '<div class="facts">' +
             '<span class="fact">' + SS.icon("group") + "<b>" + people + "</b>" + (m.vulnerable ? '<span class="muted">· ' + SS.esc(m.vulnerable) + "</span>" : "") + "</span>" +
@@ -109,7 +111,7 @@
             '<span class="fact">' + SS.icon("schedule") + (m.completedLabel || SS.ago(m.reportedMin)) + "</span>" +
           "</div>" +
           (opts.compact ? "" : '<p class="note">' + SS.esc(m.note) + "</p>") +
-          '<div class="foot"><span class="coords mono">' + SS.coords(m.lat, m.lng) + " · " + m.id + "</span>" + actions + "</div>" +
+          '<div class="foot">' + (m.state === "active" ? '<span class="coords mono">' + SS.coords(m.lat, m.lng) + " · " + m.id + "</span>" : "") + actions + "</div>" +
         "</div>" +
       "</article>";
   };
@@ -250,7 +252,7 @@
     var rail = '<nav class="rail" aria-label="Main">' +
       '<a class="rail-logo" href="' + ROOT + 'index.html" title="Safe Sphere prototype index">' + LOGO + "</a>" +
       '<div class="rail-nav">' + NAV.map(function (n) {
-        return '<a class="rail-item' + (n.id === page ? " active" : "") + '" href="' + ROOT + n.href + '"' + (n.id === page ? ' aria-current="page"' : "") + '><span class="pill state">' + SS.icon(n.icon) + "</span>" + n.label + "</a>";
+        return '<a class="rail-item state' + (n.id === page ? " active" : "") + '" href="' + ROOT + n.href + '"' + (n.id === page ? ' aria-current="page"' : "") + '><span class="pill">' + SS.icon(n.icon) + "</span>" + n.label + "</a>";
       }).join("") + "</div>" +
       '<div class="rail-spacer"></div>' +
       '<button class="sos-fab" id="sos" aria-label="SOS. Press and hold for 2 seconds to send"><span class="ring"></span>SOS</button>' +
@@ -334,7 +336,8 @@
     });
     new Credit().addTo(map);
     function pin(cls, icon) { return L.divIcon({ className: "", html: '<div class="pin ' + cls + '">' + (icon ? SS.icon(icon) : "") + "</div>", iconSize: [28, 28], iconAnchor: cls === "me" ? [9, 9] : cls === "shelter" ? [14, 14] : [4, 28] }); }
-    L.marker([r.lat, r.lng], { icon: pin("me"), title: "You" }).addTo(map).bindTooltip("You");
+    // youLabel: keep "You" visible (Mission details); elsewhere it shows on hover
+    L.marker([r.lat, r.lng], { icon: pin("me"), title: "You" }).addTo(map).bindTooltip("You", opts && opts.youLabel ? { permanent: true, direction: "right", offset: [10, 0] } : {});
     return { map: map, pin: pin };
   };
 

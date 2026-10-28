@@ -12,10 +12,20 @@
 <link rel="stylesheet" href="../assets/css/components.css">
 <style>
   .header { display: grid; gap: var(--space-5); }
-  .capacity { height: 4px; border-radius: 2px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; margin-top: 6px; }
+  .cap-row { display: flex; align-items: center; gap: var(--space-2); margin-top: 6px; font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface); white-space: nowrap; }
+  .capacity { flex: 1; height: 4px; border-radius: 2px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; }
   .capacity span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 2px; }
   .capacity.low span { background: var(--md-ext-color-warning); }
-  .shelter.full { opacity: .6; }
+  .photos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); justify-self: start; }
+  .photos .thumb { position: relative; width: 56px; height: 56px; border-radius: var(--md-sys-shape-corner-small); overflow: hidden; background: var(--md-sys-color-surface-container-high); }
+  .photos .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photos .thumb button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center; background: rgb(0 0 0 / .6); color: #fff; }
+  .photos .thumb button .icon { font-size: 14px; }
+  /* Shelter row: Full chip / route arrow sit at the top right, level with the shelter name */
+  .shelter > .status, .shelter > .icon-btn { align-self: flex-start; }
+  .shelter > .icon-btn { margin: -8px -8px 0 0; }
+  .shelter > .status { margin-top: 2px; }
+  .capacity.full span { background: var(--md-sys-color-outline); }
   .log .lead { width: 32px; height: 32px; }
   .log .lead .icon { font-size: 18px; }
   .chip-select .chip[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); box-shadow: none; }
@@ -47,7 +57,7 @@
       <section class="card" id="map-card" aria-labelledby="map-h" style="padding-bottom:var(--space-4)">
         <div class="card-header"><h2 id="map-h">Location</h2>
           <button class="btn btn-text" id="copy">Copy</button></div>
-        <div class="map" id="map" style="height:260px"></div>
+        <div class="map" id="map" style="height:400px"></div>
         <p class="body-s muted mono" id="coords" style="margin-top:var(--space-3)"></p>
         <p class="body-s muted" style="margin-top:2px">Route is a straight-line guide. Confirm access with command.</p>
       </section>
@@ -78,14 +88,14 @@ document.addEventListener("DOMContentLoaded", function () {
   // ----- Header -----
   function header() {
     var primary;
-    if (m.state === "available") primary = '<button class="btn btn-filled btn-lg" id="primary">' + SS.icon("check") + 'Accept mission</button>';
-    else if (m.stage >= 3) primary = '<button class="btn btn-tonal btn-lg" id="primary">' + SS.icon("description") + 'Open field report</button>';
-    else primary = '<button class="btn btn-filled btn-lg" id="primary">' + SS.icon(NEXT[m.stage].icon) + NEXT[m.stage].label + '</button>';
+    if (m.state === "available") primary = '<button class="btn btn-filled" id="primary">' + SS.icon("check") + 'Accept mission</button>';
+    else if (m.stage >= 3) primary = '<button class="btn btn-tonal" id="primary">' + SS.icon("description") + 'Open field report</button>';
+    else primary = '<button class="btn btn-filled" id="primary">' + SS.icon(NEXT[m.stage].icon) + NEXT[m.stage].label + '</button>';
     var live = m.state !== "completed" && m.stage < 3;
 
     $("#header").innerHTML =
-      '<div class="row">' + SS.priorityChip(m.priority) + '<h2 class="headline-s">' + t.label + ' · ' + m.people + (m.peoplePlus ? "+" : "") + ' people</h2>' + SS.statusChip(m) +
-        '<span class="body-m muted mono" style="margin-left:auto">' + m.id + '</span></div>' +
+      '<div class="row"><h2 class="headline-s">' + t.label + ' · ' + m.people + (m.peoplePlus ? "+" : "") + ' people</h2>' + SS.priorityChip(m.priority) +
+        '<span class="body-m muted mono" style="margin-left:auto">' + (m.state === "available" ? "Alert ID: " : "Mission ID: ") + m.id + '</span></div>' +
       '<p class="body-l muted" style="margin-top:calc(var(--space-3) * -1)">' + SS.icon("location_on", "sm") + ' ' + SS.esc(m.landmark) + ', ' + SS.esc(m.area) + ' · ' + m.distanceKm + ' km away</p>' +
       (m.state === "available" ? "" : SS.stepper(m)) +
       '<div class="row">' + primary +
@@ -168,14 +178,40 @@ document.addEventListener("DOMContentLoaded", function () {
       '<div class="stack-sm"><span class="label-l">Hazard type</span>' +
         chipSelect("hazard", [["Flooded road", "flood"], ["Road blocked", "block"], ["Bridge damaged", "warning"], ["Live wires", "bolt"], ["Strong current", "waves"]]) + '</div>' +
       '<div class="field"><textarea id="hz" placeholder="e.g. Water knee-deep at the market junction"></textarea><label for="hz">Details (optional)</label></div>' +
-      '<button class="btn btn-outlined" type="button" style="justify-self:start">' + SS.icon("photo_camera") + 'Add photo</button>' +
+      '<div class="photos" id="hz-photos"><input type="file" id="hz-file" accept="image/*" capture="environment" multiple hidden>' +
+        '<button class="btn btn-outlined" type="button" id="hz-add">' + SS.icon("photo_camera") + 'Add photo</button></div>' +
       '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="send-hz">Report hazard</button></div>');
     bindChips(dlg);
+
+    // Photos: up to 3, previewed as thumbnails with a remove button (stays on this device in the prototype)
+    var photos = [], MAX_PHOTOS = 3;
+    function drawPhotos() {
+      var box = $("#hz-photos");
+      box.querySelectorAll(".thumb").forEach(function (n) { n.remove(); });
+      photos.forEach(function (p, i) {
+        var t = document.createElement("span"); t.className = "thumb";
+        t.innerHTML = '<img alt="Photo ' + (i + 1) + '" src="' + p.url + '"><button type="button" aria-label="Remove photo ' + (i + 1) + '" data-i="' + i + '">' + SS.icon("close") + '</button>';
+        box.insertBefore(t, $("#hz-add"));
+      });
+      $("#hz-add").hidden = photos.length >= MAX_PHOTOS;
+      $("#hz-add").lastChild.textContent = photos.length ? "Add another" : "Add photo";
+    }
+    $("#hz-add").onclick = function () { $("#hz-file").click(); };
+    $("#hz-file").onchange = function (e) {
+      [].slice.call(e.target.files).forEach(function (f) {
+        if (photos.length < MAX_PHOTOS) photos.push({ url: URL.createObjectURL(f), name: f.name });
+      });
+      e.target.value = ""; drawPhotos();
+    };
+    $("#hz-photos").onclick = function (e) {
+      var b = e.target.closest(".thumb button"); if (!b) return;
+      URL.revokeObjectURL(photos[+b.dataset.i].url); photos.splice(+b.dataset.i, 1); drawPhotos();
+    };
     $("#send-hz").onclick = function () {
       var hz = picked(dlg);
       if (!hz.length) { SS.snackbar("Choose a hazard type."); return; }
       m.log.unshift({ t: now(), text: "Hazard reported · " + hz.join(", "), icon: "report" });
-      receipt("Hazard reported", "report", [["Reference", '<span class="mono">HZD-2026-0091</span>'], ["Type", hz.join(", ")], ["Location", '<span class="mono">' + SS.coords(D.responder.location.lat, D.responder.location.lng) + '</span>'], ["Status", '<span class="status active">Pending verification</span>']]);
+      receipt("Hazard reported", "report", [["Reference", '<span class="mono">HZD-2026-0091</span>'], ["Type", hz.join(", ")], ["Photos", photos.length ? photos.length + " attached" : "None"], ["Location", '<span class="mono">' + SS.coords(D.responder.location.lat, D.responder.location.lng) + '</span>'], ["Status", '<span class="status active">Pending verification</span>']]);
       refresh();
     };
   }
@@ -194,15 +230,14 @@ document.addEventListener("DOMContentLoaded", function () {
     $("#reported").textContent = "Reported " + SS.ago(m.reportedMin);
     $("#note").textContent = m.note;
     var facts = [
-      ["group", "People", m.people + (m.peoplePlus ? "+" : "") + (m.vulnerable ? " · " + m.vulnerable : "")],
-      ["apartment", "Landmark", m.landmark]
+      ["group", "People", m.people + (m.peoplePlus ? "+" : "") + " people" + (m.vulnerable ? ", including " + m.vulnerable : "")]
     ];
     if (m.access) facts.push(["route", "Access", m.access]);
     $("#facts").innerHTML = facts.map(function (f) {
       return '<li class="list-item"><span class="lead">' + SS.icon(f[0]) + '</span><span class="text"><span class="over">' + f[1] + '</span><span class="primary">' + SS.esc(f[2]) + '</span></span></li>';
     }).join("") + (m.reporter ?
       '<li class="list-item"><span class="lead">' + SS.icon("person") + '</span><span class="text"><span class="over">Reported by</span><span class="primary">' + SS.esc(m.reporter.name) + '</span><span class="secondary mono">' + m.reporter.phone + '</span></span>' +
-      '<a class="icon-btn" href="tel:' + m.reporter.phone.replace(/\s/g, "") + '" aria-label="Call reporter">' + SS.icon("call") + '</a></li>' : "");
+      '<a class="btn btn-text" href="tel:' + m.reporter.phone.replace(/\s/g, "") + '">' + SS.icon("call") + 'Call ' + SS.esc(m.reporter.name.split(" ")[0]) + '</a></li>' : "");
 
     $("#log").innerHTML = m.log.map(function (l) {
       return '<li class="list-item"><span class="lead">' + SS.icon(l.icon) + '</span><span class="text"><span class="primary body-m">' + SS.esc(l.text) + '</span></span><span class="body-s muted mono">' + l.t + '</span></li>';
@@ -211,12 +246,12 @@ document.addEventListener("DOMContentLoaded", function () {
     $("#coords").textContent = SS.coords(m.lat, m.lng) + " · ±10 m";
     $("#shelters").innerHTML = D.shelters.map(function (s) {
       var pct = Math.round((s.cap - s.free) / s.cap * 100), full = s.free === 0;
-      return '<li class="list-item shelter' + (full ? " full" : "") + '"><span class="lead">' + SS.icon("home") + '</span>' +
-        '<span class="text"><span class="primary">' + s.id + ' · ' + s.name + '</span>' +
-        '<span class="secondary">' + (full ? "Full · " : s.free + " of " + s.cap + " free · ") + s.km + ' km · ' + s.access + '</span>' +
-        '<span class="capacity' + (s.free / s.cap < .15 ? " low" : "") + '"><span style="width:' + pct + '%"></span></span>' +
-        '<span class="body-s muted">Updated ' + s.updated + '</span></span>' +
-        (full ? '<span class="status neutral">Full</span>' : '<button class="icon-btn" aria-label="Route to ' + s.name + '">' + SS.icon("directions") + '</button>') + '</li>';
+      return '<li class="list-item shelter' + (full ? " full" : "") + '">' +
+        '<span class="text"><span class="primary">' + s.name + '</span>' +
+        '<span class="secondary">' + s.km + ' km · ' + s.access + '</span>' +
+        '<span class="cap-row"><span class="capacity' + (full ? " full" : s.free / s.cap < .15 ? " low" : "") + '" role="img" aria-label="' + pct + '% occupied"><span style="width:' + pct + '%"></span></span>' +
+          s.free + " of " + s.cap + " free · " + s.updated + '</span></span>' +
+        (full ? '<span class="status neutral">Full</span>' : '<a class="icon-btn" href="coming-soon.html?s=map&shelter=' + s.id + '" aria-label="Route to ' + SS.esc(s.name) + ' on the map">' + SS.icon("directions") + '</a>') + '</li>';
     }).join("");
   }
 
@@ -235,7 +270,7 @@ document.addEventListener("DOMContentLoaded", function () {
   };
 
   refresh();
-  var mp = SS.map($("#map"), { zoom: 14 });
+  var mp = SS.map($("#map"), { zoom: 14, youLabel: true });
   if (mp) {
     var r = D.responder.location;
     L.marker([m.lat, m.lng], { icon: mp.pin(m.priority, t.icon) }).addTo(mp.map).bindTooltip(m.landmark);

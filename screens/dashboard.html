@@ -11,24 +11,19 @@
 <link rel="stylesheet" href="../assets/css/tokens.css">
 <link rel="stylesheet" href="../assets/css/components.css">
 <style>
-  /* Home fits one screen: grid height = viewport − top bar (64) − page padding (2 × 24).
-     Left: active mission / alerts / today. Right: map + From command, same total height. */
+  /* Home is sized by its content, so cards and tiles stay compact (~750 px of page height incl. the top bar).
+     Left: active mission / alerts / today. Right: map + From command stretch to match the left column's height. */
+  #page.content { gap: var(--space-4); }
   .home-grid {
     display: grid; gap: var(--space-6);
     grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-rows: auto minmax(min-content, 3fr) minmax(min-content, 2fr);
     grid-template-areas: "active side" "alerts side" "today side";
-    height: calc(100dvh - 64px - 2 * var(--space-6));
-    min-height: 624px; max-height: 720px;   /* below 736 px viewport the page scrolls rather than clip; above ~830 px a little space is left at the bottom */
   }
-  /* Details stay under the title; buttons sit at the bottom of the card */
-  #alerts-sec .mission.minimal .body { justify-content: flex-start; }
-  #alerts-sec .mission.minimal .actions-v { margin-top: auto; }
   .home-grid > * { min-width: 0; }
 
   /* Active mission — what, progress + ETA, next action */
-  .active-strip { grid-area: active; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(200px, 260px) auto; align-items: center; gap: var(--space-5); padding: var(--space-4) var(--space-5); }
-  .active-strip .lead { width: 44px; height: 44px; border-radius: var(--md-sys-shape-corner-medium); display: grid; place-items: center; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .active-strip { grid-area: active; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); padding: var(--space-3) var(--space-5); }
+  .active-strip .title-m .status { margin-left: var(--space-2); vertical-align: middle; }
   .active-strip .what { display: grid; min-width: 0; }
   .active-strip .what .over { font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); }
   .active-strip .what .title-m, .active-strip .what .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -39,22 +34,19 @@
   .bar-linear { height: 4px; border-radius: 2px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; }
   .bar-linear span { display: block; height: 100%; border-radius: 2px; background: var(--md-sys-color-primary); transition: width var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-standard); }
 
-  /* Alerts — carousel fills the row */
-  #alerts-sec { grid-area: alerts; display: flex; flex-direction: column; gap: var(--space-4); }
-  #alerts-sec .carousel { flex: 1; min-height: 248px; display: flex; }
-  #alerts-sec .carousel-track { flex: 1; }
+  /* Alerts — carousel, cards keep their natural (compact) height */
+  #alerts-sec { grid-area: alerts; display: flex; flex-direction: column; gap: var(--space-3); }
+  #alerts-sec .carousel { position: relative; }
+  #unavailable { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(560px, calc(100% - 32px));
+                 padding: var(--space-3) var(--space-4); background: var(--md-sys-color-surface-container-high); border: 0; box-shadow: var(--md-sys-elevation-2); }
 
-  /* Today — six tiles in one row, they take the row's height */
-  #today { grid-area: today; display: flex; flex-direction: column; }
+  /* Today — six compact tiles in one row */
+  #today { grid-area: today; padding: var(--space-4) var(--space-5); }
   #today .card-header { margin-bottom: var(--space-3); }
   .today-meta { display: flex; align-items: center; gap: var(--space-4); font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
   .today-meta span { display: inline-flex; align-items: center; gap: 4px; }
-  .kpi-row { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
-  .kpi-row .kpi { display: flex; flex-direction: column; justify-content: space-between; min-height: 108px; }
-  .kpi-row .kpi .foot { display: grid; gap: 2px; }
-  .kpi-row .kpi .delta { font: var(--md-sys-typescale-label-large); }
-  .kpi-row .kpi .delta.bad { color: var(--md-sys-color-error); }
-  .kpi-row .kpi .delta.flat { color: var(--md-sys-color-on-surface-variant); }
+  .kpi-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
+  .kpi-row .kpi { padding: var(--space-3) var(--space-4); }
 
   /* Right column */
   #side { grid-area: side; display: flex; flex-direction: column; gap: var(--space-6); min-height: 0; }
@@ -72,13 +64,12 @@
 
   /* Narrow screens: stack and allow scrolling */
   @media (max-width: 1100px) {
-    .home-grid { height: auto; min-height: 0; max-height: none; grid-template-columns: 1fr; grid-template-rows: auto;
-                 grid-template-areas: "active" "alerts" "side" "today"; }
+    .home-grid { grid-template-columns: 1fr; grid-template-areas: "active" "alerts" "side" "today"; }
     #map-card .map { min-height: 320px; }
     .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 860px) {
-    .active-strip { grid-template-columns: auto 1fr; }
+    .active-strip { grid-template-columns: 1fr; }
     .active-strip .prog, .active-strip .acts { grid-column: 1 / -1; }
   }
 </style>
@@ -88,6 +79,12 @@
 </head>
 <body data-page="home" data-title="Home">
 <main id="page">
+
+  <section class="stack-sm" aria-label="Greeting">
+    <h2 class="headline-s">Good afternoon, Gautham</h2>
+    <p class="body-m muted" id="subhead"></p>
+  </section>
+
   <div class="home-grid">
 
     <!-- Active mission -->
@@ -106,12 +103,15 @@
           </div>
         </div>
       </div>
-      <div id="unavailable" hidden class="card card-filled row">
-        <span class="icon">notifications_paused</span>
-        <span class="body-m" style="flex:1">You're unavailable. New alerts are paused and your location isn't shared.</span>
-        <button class="btn btn-text" id="go-available">Go available</button>
+      <div class="carousel">
+        <div class="carousel-track" id="alerts" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Incoming alerts"></div>
+        <!-- Sits on top of the dimmed cards, so going unavailable never changes the layout -->
+        <div id="unavailable" hidden class="card row" role="status">
+          <span class="icon">notifications_paused</span>
+          <span class="body-m" style="flex:1">You're unavailable. New alerts are paused and your location isn't shared.</span>
+          <button class="btn btn-text" id="go-available">Go available</button>
+        </div>
       </div>
-      <div class="carousel"><div class="carousel-track" id="alerts" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Incoming alerts"></div></div>
     </section>
 
     <!-- Today — one horizontal row -->
@@ -120,7 +120,7 @@
         <h2 id="today-h">Today's action summary</h2>
         <div class="today-meta">
           <span><span class="icon sm">local_fire_department</span><span id="streak"></span></span>
-          <span>Since 00:00 · trends vs. yesterday</span>
+          <span>Since 00:00</span>
         </div>
       </div>
       <div class="kpi-row" id="kpis"></div>
@@ -174,13 +174,8 @@ document.addEventListener("DOMContentLoaded", function () {
       ? '<button class="btn btn-filled" id="next-step">' + SS.icon(next[1]) + next[0] + '</button>'
       : '<a class="btn btn-filled" href="' + href + '">' + SS.icon(next[1]) + next[0] + '</a>';
     $("#active").innerHTML =
-      '<span class="lead">' + SS.icon(t.icon) + '</span>' +
-      '<span class="what"><span class="over">Your active mission</span>' +
-        '<span class="title-m">' + t.label + ' · ' + active.people + ' people</span>' +
+      '<span class="what"><span class="title-m">' + t.label + ' · ' + active.people + ' people ' + SS.statusChip(active) + '</span>' +
         '<span class="sub">' + SS.esc(active.area) + ' · ' + active.distanceKm + ' km</span></span>' +
-      '<span class="prog"><span>' + D.stages[active.stage] + ' · step ' + n + ' of ' + total + '</span>' +
-        '<span class="bar-linear" role="progressbar" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + n + '"><span style="width:' + (n / total * 100) + '%"></span></span>' +
-        '<span>' + when + '</span></span>' +
       '<span class="acts">' + primary + '<a class="btn btn-text" href="' + href + '">Open mission</a></span>';
   }
   renderActive();
@@ -224,9 +219,11 @@ document.addEventListener("DOMContentLoaded", function () {
       : '<div class="card empty">' + SS.icon("filter_alt_off") + '<h3>No alerts match these filters</h3><p>Clear a filter to see more alerts nearby.</p></div>';
     track.scrollLeft = 0;
     updateNav();
+    $("#subhead").textContent = D.responder.zone;
     var avail = SS.isAvailable();
     $("#unavailable").hidden = avail;
-    track.style.opacity = avail ? 1 : .5;
+    track.style.opacity = avail ? 1 : .4;
+    track.style.pointerEvents = avail ? "" : "none";   // no accepting alerts while unavailable
   }
   function cardStep() {
     var track = $("#alerts"), card = track.firstElementChild;
@@ -280,24 +277,17 @@ document.addEventListener("DOMContentLoaded", function () {
     setTimeout(function () { card.classList.remove("flash"); }, 1200);
   }
 
-  // ----- Today: all six numbers, each with a trend vs. yesterday -----
-  var T = D.today, d = T.deltas;
-  function trend(v, higherIsBetter, unit) {
-    if (!v) return '<span class="delta flat">' + SS.icon("remove", "sm") + 'No change</span>';
-    var good = higherIsBetter ? v > 0 : v < 0;
-    return '<span class="delta' + (good ? "" : " bad") + '">' + SS.icon(v > 0 ? "arrow_upward" : "arrow_downward", "sm") +
-      Math.abs(v) + (unit ? " " + unit : "") + '</span>';
-  }
+  // ----- Today: all six numbers, kept plain -----
+  var T = D.today;
   $("#kpis").innerHTML = [
-    [T.alerts, "", "Alerts received", trend(d.alerts, true)],
-    [T.accepted, "", "Missions accepted", trend(d.accepted, true)],
-    [T.rescued, "", "People rescued", trend(d.rescued, true)],
-    [T.responseMin, "min", "Avg. response", trend(T.responseDeltaMin, false, "min")],
-    [T.zones, "", "Zones covered", trend(d.zones, true)],
-    [T.fieldTime.split(" ")[0], "h " + T.fieldTime.split(" ")[2] + "m", "Time in field", trend(d.fieldMin, true, "min")]
+    [T.alerts, "", "Alerts received"],
+    [T.accepted, "", "Missions accepted"],
+    [T.rescued, "", "People rescued"],
+    [T.responseMin, "min", "Avg. response"],
+    [T.zones, "", "Zones covered"],
+    [T.fieldTime.split(" ")[0], "h " + T.fieldTime.split(" ")[2] + "m", "Time in field"]
   ].map(function (k) {
-    return '<div class="kpi"><span class="value">' + k[0] + (k[1] ? '<small>' + k[1] + '</small>' : "") + '</span>' +
-      '<span class="foot"><span class="label">' + k[2] + '</span>' + k[3] + '</span></div>';
+    return '<div class="kpi"><span class="value">' + k[0] + (k[1] ? '<small>' + k[1] + '</small>' : "") + '</span><span class="label">' + k[2] + '</span></div>';
   }).join("");
   $("#streak").textContent = T.streakDays + "-day active streak";
 
