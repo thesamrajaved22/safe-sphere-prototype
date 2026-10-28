@@ -4,36 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission details · Safe Sphere</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="../assets/css/tokens.css">
 <link rel="stylesheet" href="../assets/css/components.css">
 <style>
   .header { display: grid; gap: var(--space-5); }
-  .cap-row { display: flex; align-items: center; gap: var(--space-2); margin-top: 6px; font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface); white-space: nowrap; }
-  .capacity { flex: 1; height: 4px; border-radius: 2px; background: var(--md-sys-color-surface-container-highest); overflow: hidden; }
-  .capacity span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 2px; }
-  .capacity.low span { background: var(--md-ext-color-warning); }
-  .photos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); justify-self: start; }
-  .photos .thumb { position: relative; width: 56px; height: 56px; border-radius: var(--md-sys-shape-corner-small); overflow: hidden; background: var(--md-sys-color-surface-container-high); }
-  .photos .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .photos .thumb button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center; background: rgb(0 0 0 / .6); color: #fff; }
-  .photos .thumb button .icon { font-size: 14px; }
   /* Shelter row: Full chip / route arrow sit at the top right, level with the shelter name */
   .shelter > .status, .shelter > .icon-btn { align-self: flex-start; }
   .shelter > .icon-btn { margin: -8px -8px 0 0; }
   .shelter > .status { margin-top: 2px; }
-  .capacity.full span { background: var(--md-sys-color-outline); }
   .log .lead { width: 32px; height: 32px; }
   .log .lead .icon { font-size: 18px; }
-  .chip-select .chip[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); box-shadow: none; }
   #map-card.flash { box-shadow: 0 0 0 3px var(--md-sys-color-primary); transition: box-shadow .3s; }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/app.js"></script>
+<script src="../assets/js/forms.js"></script>
 </head>
 <body data-page="missions" data-title="Mission details" data-back="missions.html">
 <main id="page">
@@ -63,7 +51,7 @@
       </section>
 
       <section class="card" aria-labelledby="sh-h">
-        <div class="card-header"><h2 id="sh-h">Nearest shelters</h2></div>
+        <div class="card-header"><h2 id="sh-h">Nearest shelters</h2><a class="btn btn-text" href="shelters.html">All shelters</a></div>
         <ul class="list" id="shelters"></ul>
       </section>
     </aside>
@@ -89,7 +77,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function header() {
     var primary;
     if (m.state === "available") primary = '<button class="btn btn-filled" id="primary">' + SS.icon("check") + 'Accept mission</button>';
-    else if (m.stage >= 3) primary = '<button class="btn btn-tonal" id="primary">' + SS.icon("description") + 'Open field report</button>';
+    else if (m.stage >= 3) primary = '<a class="btn btn-filled" id="primary" href="field-report.html?id=' + m.id + '">' + SS.icon("description") + (SS.reportState(m) === "submitted" ? "View field report" : "Write field report") + '</a>';
     else primary = '<button class="btn btn-filled" id="primary">' + SS.icon(NEXT[m.stage].icon) + NEXT[m.stage].label + '</button>';
     var live = m.state !== "completed" && m.stage < 3;
 
@@ -99,13 +87,13 @@ document.addEventListener("DOMContentLoaded", function () {
       '<p class="body-l muted" style="margin-top:calc(var(--space-3) * -1)">' + SS.icon("location_on", "sm") + ' ' + SS.esc(m.landmark) + ', ' + SS.esc(m.area) + ' · ' + m.distanceKm + ' km away</p>' +
       (m.state === "available" ? "" : SS.stepper(m)) +
       '<div class="row">' + primary +
-        (live ? '<button class="btn btn-outlined" id="nav">' + SS.icon("near_me") + 'Navigate</button>' +
+        (live ? '<a class="btn btn-outlined" href="navigation.html?id=' + m.id + '">' + SS.icon("near_me") + 'Navigate</a>' +
                 '<button class="btn btn-tonal" id="backup">' + SS.icon("group_add") + 'Request backup</button>' +
                 '<button class="btn btn-text" id="hazard">' + SS.icon("report") + 'Report hazard</button>' : "") +
       '</div>';
 
     $("#primary").onclick = onPrimary;
-    if (live) { $("#nav").onclick = flashMap; $("#backup").onclick = backupForm; $("#hazard").onclick = hazardForm; }
+    if (live) { $("#backup").onclick = backupForm; $("#hazard").onclick = hazardForm; }
   }
 
   function onPrimary() {
@@ -114,7 +102,6 @@ document.addEventListener("DOMContentLoaded", function () {
       m.log.unshift({ t: now(), text: "You accepted the mission", icon: "check_circle" });
       refresh(); SS.snackbar("Mission accepted. Command notified."); return;
     }
-    if (m.stage >= 3) { SS.snackbar("Field report screen arrives in Sprint 3."); return; }
     if (m.stage === 2) { completeDialog(); return; }
     m.stage++; m.times[m.stage] = now();
     m.log.unshift({ t: now(), text: "You marked " + D.stages[m.stage], icon: NEXT[m.stage - 1].icon });
@@ -135,94 +122,20 @@ document.addEventListener("DOMContentLoaded", function () {
       m.stage = 3; m.state = "completed"; m.times[3] = now();
       m.log.unshift({ t: now(), text: "Completed · " + n + " rescued · handed over to " + h, icon: "task_alt" });
       SS.closeDialog(); refresh();
-      SS.snackbar("Mission completed. Field report draft created.", "Open report", function () { SS.snackbar("Field report screen arrives in Sprint 3."); });
+      SS.snackbar("Mission completed. Command notified.", "Write report", function () { location.href = "field-report.html?id=" + m.id; });
     };
   }
 
-  // ----- Request backup: form pattern + confirmation receipt -----
-  function chipSelect(name, items) {
-    return '<div class="chip-row chip-select" data-name="' + name + '">' + items.map(function (i) {
-      return '<button type="button" class="chip" aria-pressed="false" data-value="' + i[0] + '">' + SS.icon(i[1]) + i[0] + '</button>';
-    }).join("") + '</div>';
-  }
-  function bindChips(root) {
-    root.querySelectorAll(".chip-select .chip").forEach(function (c) {
-      c.onclick = function () { c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"); };
-    });
-  }
-  function picked(root) { return [].slice.call(root.querySelectorAll('.chip[aria-pressed="true"]')).map(function (c) { return c.dataset.value; }); }
-
+  // ----- Request backup / Report hazard: shared forms (forms.js), logged on this mission -----
   function backupForm() {
-    var dlg = SS.dialog(
-      '<h2>Request backup</h2>' +
-      '<p class="supporting">Sent to ' + D.command.name + ' with this mission and your live location attached.</p>' +
-      '<dl class="receipt"><div><dt>Mission</dt><dd class="mono" style="margin:0">' + m.id + '</dd></div><div><dt>Location</dt><dd class="mono" style="margin:0">' + SS.coords(m.lat, m.lng) + '</dd></div></dl>' +
-      '<div class="stack-sm"><span class="label-l">What do you need?</span>' +
-        chipSelect("need", [["Boat", "directions_boat"], ["Medical team", "medical_services"], ["Ambulance", "ambulance"], ["More responders", "group"], ["Supplies", "inventory_2"]]) + '</div>' +
-      '<div class="field"><textarea id="msg" placeholder="e.g. Water rising fast, need a second boat"></textarea><label for="msg">Message to command (optional)</label></div>' +
-      '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="send">' + SS.icon("send") + 'Send request</button></div>');
-    bindChips(dlg);
-    $("#send").onclick = function () {
-      var need = picked(dlg);
-      if (!need.length) { SS.snackbar("Choose at least one thing you need."); return; }
-      m.log.unshift({ t: now(), text: "Backup requested · " + need.join(", "), icon: "group_add" });
-      receipt("Backup requested", "group_add", [["Reference", '<span class="mono">BKP-2026-0318</span>'], ["Requested", need.join(", ")], ["Sent to", D.command.name], ["Status", '<span class="status active">Awaiting acknowledgement</span>']]);
-      refresh();
-    };
+    SS.forms.backup({ mission: m, back: { label: "Back to mission" }, onSent: function (need) {
+      m.log.unshift({ t: now(), text: "Backup requested · " + need.join(", "), icon: "group_add" }); refresh();
+    } });
   }
-
   function hazardForm() {
-    var dlg = SS.dialog(
-      '<h2>Report a hazard</h2>' +
-      '<p class="supporting">Pinned at your current location. It will appear on every responder\'s map once command verifies it.</p>' +
-      '<div class="stack-sm"><span class="label-l">Hazard type</span>' +
-        chipSelect("hazard", [["Flooded road", "flood"], ["Road blocked", "block"], ["Bridge damaged", "warning"], ["Live wires", "bolt"], ["Strong current", "waves"]]) + '</div>' +
-      '<div class="field"><textarea id="hz" placeholder="e.g. Water knee-deep at the market junction"></textarea><label for="hz">Details (optional)</label></div>' +
-      '<div class="photos" id="hz-photos"><input type="file" id="hz-file" accept="image/*" capture="environment" multiple hidden>' +
-        '<button class="btn btn-outlined" type="button" id="hz-add">' + SS.icon("photo_camera") + 'Add photo</button></div>' +
-      '<div class="actions"><button class="btn btn-text" data-close>Cancel</button><button class="btn btn-filled" id="send-hz">Report hazard</button></div>');
-    bindChips(dlg);
-
-    // Photos: up to 3, previewed as thumbnails with a remove button (stays on this device in the prototype)
-    var photos = [], MAX_PHOTOS = 3;
-    function drawPhotos() {
-      var box = $("#hz-photos");
-      box.querySelectorAll(".thumb").forEach(function (n) { n.remove(); });
-      photos.forEach(function (p, i) {
-        var t = document.createElement("span"); t.className = "thumb";
-        t.innerHTML = '<img alt="Photo ' + (i + 1) + '" src="' + p.url + '"><button type="button" aria-label="Remove photo ' + (i + 1) + '" data-i="' + i + '">' + SS.icon("close") + '</button>';
-        box.insertBefore(t, $("#hz-add"));
-      });
-      $("#hz-add").hidden = photos.length >= MAX_PHOTOS;
-      $("#hz-add").lastChild.textContent = photos.length ? "Add another" : "Add photo";
-    }
-    $("#hz-add").onclick = function () { $("#hz-file").click(); };
-    $("#hz-file").onchange = function (e) {
-      [].slice.call(e.target.files).forEach(function (f) {
-        if (photos.length < MAX_PHOTOS) photos.push({ url: URL.createObjectURL(f), name: f.name });
-      });
-      e.target.value = ""; drawPhotos();
-    };
-    $("#hz-photos").onclick = function (e) {
-      var b = e.target.closest(".thumb button"); if (!b) return;
-      URL.revokeObjectURL(photos[+b.dataset.i].url); photos.splice(+b.dataset.i, 1); drawPhotos();
-    };
-    $("#send-hz").onclick = function () {
-      var hz = picked(dlg);
-      if (!hz.length) { SS.snackbar("Choose a hazard type."); return; }
-      m.log.unshift({ t: now(), text: "Hazard reported · " + hz.join(", "), icon: "report" });
-      receipt("Hazard reported", "report", [["Reference", '<span class="mono">HZD-2026-0091</span>'], ["Type", hz.join(", ")], ["Photos", photos.length ? photos.length + " attached" : "None"], ["Location", '<span class="mono">' + SS.coords(D.responder.location.lat, D.responder.location.lng) + '</span>'], ["Status", '<span class="status active">Pending verification</span>']]);
-      refresh();
-    };
-  }
-
-  // Confirmation template (audit M8): what was sent, reference, status, next step
-  function receipt(title, icon, rows) {
-    SS.dialog(
-      '<div class="hero-icon" style="background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)">' + SS.icon(icon) + '</div>' +
-      '<h2>' + title + '</h2>' +
-      '<dl class="receipt">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd style="margin:0">' + r[1] + '</dd></div>'; }).join("") + '</dl>' +
-      '<div class="actions"><button class="btn btn-filled" data-close>Back to mission</button></div>', "center");
+    SS.forms.hazard({ back: { label: "Back to mission" }, onSent: function (hz) {
+      m.log.unshift({ t: now(), text: "Hazard reported · " + hz.join(", "), icon: "report" }); refresh();
+    } });
   }
 
   // ----- Body -----
@@ -244,24 +157,20 @@ document.addEventListener("DOMContentLoaded", function () {
     }).join("");
 
     $("#coords").textContent = SS.coords(m.lat, m.lng) + " · ±10 m";
-    $("#shelters").innerHTML = D.shelters.map(function (s) {
+    $("#shelters").innerHTML = D.shelters.slice(0, 3).map(function (s) {
       var pct = Math.round((s.cap - s.free) / s.cap * 100), full = s.free === 0;
       return '<li class="list-item shelter' + (full ? " full" : "") + '">' +
         '<span class="text"><span class="primary">' + s.name + '</span>' +
         '<span class="secondary">' + s.km + ' km · ' + s.access + '</span>' +
         '<span class="cap-row"><span class="capacity' + (full ? " full" : s.free / s.cap < .15 ? " low" : "") + '" role="img" aria-label="' + pct + '% occupied"><span style="width:' + pct + '%"></span></span>' +
           s.free + " of " + s.cap + " free · " + s.updated + '</span></span>' +
-        (full ? '<span class="status neutral">Full</span>' : '<a class="icon-btn" href="coming-soon.html?s=map&shelter=' + s.id + '" aria-label="Route to ' + SS.esc(s.name) + ' on the map">' + SS.icon("directions") + '</a>') + '</li>';
+        (full ? '<span class="status neutral">Full</span>' : '<a class="icon-btn" href="map.html?shelter=' + s.id + '" aria-label="Route to ' + SS.esc(s.name) + ' on the map">' + SS.icon("directions") + '</a>') + '</li>';
     }).join("");
   }
 
   function refresh() { header(); body(); }
 
   // ----- Map with straight-line route -----
-  function flashMap() {
-    var c = $("#map-card"); c.scrollIntoView({ behavior: "smooth", block: "center" });
-    c.classList.add("flash"); setTimeout(function () { c.classList.remove("flash"); }, 1200);
-  }
   $("#copy").innerHTML = SS.icon("content_copy") + "Copy";
   $("#copy").onclick = function () {
     var txt = m.lat.toFixed(5) + ", " + m.lng.toFixed(5);
@@ -278,7 +187,6 @@ document.addEventListener("DOMContentLoaded", function () {
     var line = L.polyline([[r.lat, r.lng], [m.lat, m.lng]], { color: "#1f6b3a", weight: 4, dashArray: "6 8" }).addTo(mp.map);
     mp.map.fitBounds(line.getBounds(), { padding: [40, 40] });
   }
-  if (location.hash === "#navigate") setTimeout(flashMap, 400);
 });
 </script>
 </body>

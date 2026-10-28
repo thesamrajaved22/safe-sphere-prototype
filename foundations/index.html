@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Foundations · Safe Sphere</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+<link rel="stylesheet" href="../assets/css/fonts.css">
 <link rel="stylesheet" href="../assets/css/tokens.css">
 <link rel="stylesheet" href="../assets/css/components.css">
 <style>
@@ -29,9 +27,14 @@
   .pin-row { display: flex; gap: 16px; font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); }
   .pin-row span { display: inline-flex; align-items: center; gap: 6px; }
   .pin-row i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: var(--md-sys-elevation-1); }
+  .pins-demo { display: flex; gap: 28px; align-items: center; padding: 16px 20px; border-radius: var(--md-sys-shape-corner-medium); background: #e8e8e8; flex-wrap: wrap; }
+  .pins-demo figure { margin: 0; display: grid; justify-items: center; gap: 8px; font: var(--md-sys-typescale-label-small); color: #414941; }
+  .fd-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-4); align-items: start; }
+  .demo-car .mini { padding: var(--space-4); min-height: 96px; display: grid; gap: 4px; }
 </style>
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/app.js"></script>
+<script src="../assets/js/forms.js"></script>
 </head>
 <body data-page="" data-title="Foundations · Material 3">
 <main id="page">
@@ -44,7 +47,7 @@
     <nav class="toc" aria-label="On this page">
       <a class="chip" href="#color">Colour</a><a class="chip" href="#type">Type</a><a class="chip" href="#shape">Shape &amp; elevation</a>
       <a class="chip" href="#buttons">Buttons</a><a class="chip" href="#priority">Priority &amp; status</a><a class="chip" href="#mission">Mission card</a>
-      <a class="chip" href="#stepper">Stepper</a><a class="chip" href="#inputs">Inputs</a><a class="chip" href="#patterns">Patterns</a>
+      <a class="chip" href="#stepper">Stepper</a><a class="chip" href="#inputs">Inputs</a><a class="chip" href="#patterns">Patterns</a><a class="chip" href="#sprint3">Map, shelters &amp; forms</a>
     </nav>
   </section>
 
@@ -117,7 +120,7 @@
     <div class="sub">Priority · weight scale</div>
     <p class="body-m muted" style="max-width:720px">One red hue that gets lighter as urgency drops: solid → tonal → outlined. Urgency reads from how heavy the pill looks, so it still works in greyscale and for colour-blind users. Amber is kept for mission status, and green for safe or done.</p>
     <div class="demo-row" id="pri"></div>
-    <div class="pin-row"><span><i style="background:#ba1a1a"></i>Critical pin</span><span><i style="background:#e57373"></i>High pin</span><span><i style="background:#9aa29a"></i>Low pin</span></div>
+    <div class="pin-row"><span><i style="background:#ba1a1a"></i>Critical pin</span><span><i style="background:#e57373"></i>High pin</span><span><i style="background:#6f786f"></i>Low pin</span></div>
     <div class="sub">Status</div>
     <div class="demo-row">
       <span class="status new">New alert</span><span class="status active">En route</span><span class="status done">Completed</span><span class="status neutral">Full</span>
@@ -191,6 +194,68 @@
     </div>
   </section>
 
+  <!-- Sprint 3 -->
+  <section class="fd-section card" id="sprint3">
+    <header><h2 class="title-l">Map, shelters, inbox &amp; forms (Sprint 3)</h2><p class="body-m muted">Parts added for Map, Shelters, Notifications, Route briefing, Field report and Quick help. Shared CSS is in components.css; shared behaviour in app.js (carousel, read state, reports) and forms.js (backup, hazard, chips, photos, receipt).</p></header>
+
+    <div class="sub">Map pins (on the map's grey)</div>
+    <div class="pins-demo">
+      <figure><div class="pin critical">${I_MED}</div>Critical</figure>
+      <figure><div class="pin high">${I_RUN}</div>High</figure>
+      <figure><div class="pin low">${I_BOX}</div>Low</figure>
+      <figure><div class="pin hazard">${I_WARN}</div>Hazard</figure>
+      <figure><div class="pin shelter">${I_HOME}</div>Shelter</figure>
+      <figure><div class="pin me"></div>You</figure>
+    </div>
+    <p class="rule">${DO}<span>Alert pins are teardrops in the priority weight scale. Low is <span class="mono">#6F786F</span> (3.7:1 on the map; was <span class="mono">#9AA29A</span>, 2.1:1). Hazards are dark diamonds so they never read as a priority (red) or a status (amber); shelters are blue circles.</span></p>
+    <p class="rule dont">${DONT}<span>High <span class="mono">#E57373</span> is 2.4:1 on the map, under the 3:1 guide for UI. Kept as chosen; flagged for review.</span></p>
+
+    <div class="sub">Carousel · overlay arrows (Home alerts, Map shelters)</div>
+    <div class="carousel has-arrows demo-car" style="max-width:720px">
+      <div class="carousel-track" id="demo-track"></div>
+      <button class="carousel-arrow prev" aria-label="Previous" hidden>${I_LEFT}</button>
+      <button class="carousel-arrow next" aria-label="Next" hidden>${I_RIGHT}</button>
+    </div>
+    <p class="rule">${DO}<span>Round, elevated, half over the card edge. Each arrow is hidden when there's nothing more that way. No counter. <span class="mono">SS.carousel(track, carousel)</span>.</span></p>
+
+    <div class="fd-grid2">
+      <div class="stack-sm">
+        <div class="sub">Capacity bar + fit chip (shelters)</div>
+        <div class="card stack-sm" id="cap-demo"></div>
+        <p class="rule">${DO}<span>Free beds, not stars or photos. The fit chip compares free space with the group size; full shelters point to an alternative.</span></p>
+      </div>
+      <div class="stack-sm">
+        <div class="sub">Notification row (rules)</div>
+        <p class="rule">${DO}<span>Unread = bold title + green dot (+ "Unread" for screen readers). One link to the destination.</span></p>
+        <p class="rule">${DO}<span>Command requests get an inline filled Acknowledge with Undo; afterwards a "Acknowledged 14:32" chip.</span></p>
+        <p class="rule">${DO}<span>Priority pill only when it means something; no "Normal" pills. The bell badge is the live unread count.</span></p>
+      </div>
+    </div>
+
+    <div class="sub">Quick help tiles</div>
+    <div class="qh-emergency" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--space-3)" id="qh-demo"></div>
+    <p class="rule">${DO}<span>The whole tile is the target and its title names the destination (audit M3). Chevron = opens a screen; plus = opens a form. SOS is first, red, and uses the same 2-second hold as the rail.</span></p>
+
+    <div class="fd-grid2">
+      <div class="stack-sm">
+        <div class="sub">Form chips + photo attach</div>
+        <span class="label-l">Hazard type (choose any)</span>
+        <div id="chips-demo"></div>
+        <div class="photos" id="photos-demo"></div>
+        <p class="rule">${DO}<span>Chips instead of dropdowns for short option lists. Photos are optional, up to 3, removable.</span></p>
+      </div>
+      <div class="stack-sm">
+        <div class="sub">Inline error</div>
+        <div class="field" style="--field-bg:var(--md-sys-color-surface-container-lowest)"><textarea style="border-color:var(--md-sys-color-error)" placeholder="e.g. Reached by the north lane"></textarea><label>Situation and what you did</label></div>
+        <span class="body-s" style="color:var(--md-sys-color-error);display:flex;gap:4px;align-items:center">${I_ERR}Add a short description (at least a sentence)</span>
+        <p class="rule">${DO}<span>Say what's missing next to the field, with an icon (never colour alone), and focus the first one.</span></p>
+      </div>
+    </div>
+
+    <div class="sub">Route briefing (rules)</div>
+    <p class="rule">${DO}<span>Desktop briefs; the phone navigates. Order: trip numbers → approach (with command's request) → hazards within 600 m of the line → on arrival → drop-off. Lines are labelled as straight-line guides.</span></p>
+  </section>
+
 </main>
 
 <script>
@@ -206,7 +271,10 @@ document.addEventListener("DOMContentLoaded", function () {
     .replace(/\$\{ICON_CHECK_SM\}/g, SS.icon("check"))
     .replace(/\$\{ICON_MORE\}/g, SS.icon("more_vert"))
     .replace(/\$\{ICON_DROP\}/g, SS.icon("arrow_drop_down", "trail"))
-    .replace(/\$\{ICON_EMPTY\}/g, SS.icon("inbox"));
+    .replace(/\$\{ICON_EMPTY\}/g, SS.icon("inbox"))
+    .replace(/\$\{I_MED\}/g, SS.icon("medical_services")).replace(/\$\{I_RUN\}/g, SS.icon("directions_run")).replace(/\$\{I_BOX\}/g, SS.icon("inventory_2"))
+    .replace(/\$\{I_WARN\}/g, SS.icon("warning")).replace(/\$\{I_HOME\}/g, SS.icon("home")).replace(/\$\{I_LEFT\}/g, SS.icon("chevron_left"))
+    .replace(/\$\{I_RIGHT\}/g, SS.icon("chevron_right")).replace(/\$\{I_ERR\}/g, SS.icon("error", "sm"));
 
   // Colour swatches read live from tokens so they follow the theme
   var groups = {
@@ -270,6 +338,22 @@ document.addEventListener("DOMContentLoaded", function () {
     btn.onclick = function () { pop.hidden = !pop.hidden; btn.setAttribute("aria-expanded", !pop.hidden); };
   })();
   $("#demo-snack").onclick = function () { SS.snackbar("Accepted ALT-2025-0451. Command notified.", "Undo", function () {}); };
+
+  // Sprint 3 demos
+  $("#demo-track").innerHTML = D.shelters.map(function (s) { return '<div class="card mini"><b class="title-s">' + s.name + '</b><span class="body-s muted">' + s.km + ' km</span></div>'; }).join("");
+  SS.carousel($("#demo-track"), $(".demo-car")).update();
+  $("#cap-demo").innerHTML = [["A", "Fits all 14", "done"], ["B", "Space for 8 of 14", "neutral"], ["C", "Full", "neutral"]].map(function (x) {
+    var s = D.shelters.filter(function (y) { return y.id === x[0]; })[0], pct = Math.round((s.cap - s.free) / s.cap * 100);
+    return '<div><div class="row" style="gap:8px"><span class="title-s">' + s.name + '</span><span class="status ' + x[2] + '">' + x[1] + '</span></div>' +
+      '<span class="cap-row"><span class="capacity' + (s.free === 0 ? " full" : s.free / s.cap < .15 ? " low" : "") + '"><span style="width:' + pct + '%"></span></span>' + s.free + ' of ' + s.cap + ' free · ' + s.updated + '</span></div>';
+  }).join("");
+  $("#qh-demo").innerHTML =
+    '<div class="card qh-sos"><span class="qh-icon">' + SS.icon("sos") + '</span><span class="qh-text"><span class="qh-title">SOS: you or your team need help now</span><span class="qh-desc">Press and hold for 2 seconds.</span></span><button class="btn btn-error sos-hold" id="demo-sos">' + SS.icon("sos") + 'Hold to send SOS</button></div>' +
+    '<a class="card qh-tile" href="#sprint3"><span class="qh-icon">' + SS.icon("group_add") + '</span><span class="qh-text"><span class="qh-title">Request backup</span><span class="qh-desc">Boat, medical team, ambulance</span></span>' + SS.icon("add", "qh-go") + '</a>';
+  SS.bindSos($("#demo-sos"));
+  $("#chips-demo").innerHTML = SS.forms.chipSelect("hz", [["Flooded road", "flood"], ["Road blocked", "block"], ["Live wires", "bolt"]]);
+  SS.forms.bindChips($("#chips-demo"));
+  SS.forms.photos($("#photos-demo"));
 });
 </script>
 </body>

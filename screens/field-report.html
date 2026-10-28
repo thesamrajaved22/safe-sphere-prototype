@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field report · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Form (left) + what the app already knows about the mission (right), so nothing is typed twice */
+  .fr-layout { display: grid; grid-template-columns: minmax(0, 680px) 360px; gap: var(--space-6); align-items: start; }
+  @media (max-width: 1100px) { .fr-layout { grid-template-columns: 1fr; } .fr-side { order: -1; } }
+  .fr-form { display: grid; gap: var(--space-5); }
+  .fr-form h2 { font: var(--md-sys-typescale-title-medium); }
+  .q { display: grid; gap: var(--space-2); }
+  .q > .label-l .opt, .field label .opt { color: var(--md-sys-color-on-surface-variant); font-weight: 400; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+  .err { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-error); display: flex; align-items: center; gap: 4px; }
+  .err .icon { font-size: 16px; }
+  .invalid .field input, .invalid .field select, .invalid.field textarea, .field.invalid textarea, .field.invalid input { border-color: var(--md-sys-color-error); }
+  .q.invalid .chip:not([aria-pressed="true"]) { box-shadow: inset 0 0 0 1px var(--md-sys-color-error); }
+  .fr-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--md-sys-color-outline-variant); }
+  .fr-actions .saved { margin-left: auto; font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
+  .fr-form[aria-disabled="true"] .chip { pointer-events: none; }
+  .submitted-banner { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-4) var(--space-5); background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); border: 0; }
+  .submitted-banner .icon { font-size: 28px; }
+  .fr-side .list-item { min-height: 48px; }
+  .fr-side .stepper { margin-top: var(--space-2); }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script src="../assets/js/forms.js"></script>
+</head>
+<body data-page="missions" data-title="Field report" data-back="missions.html#completed">
+<script>if (new URLSearchParams(location.search).get("id")) document.body.dataset.back = "mission-details.html?id=" + new URLSearchParams(location.search).get("id");</script>
+<main id="page">
+  <div class="fr-layout">
+    <div class="stack">
+      <section class="card submitted-banner" id="done" hidden></section>
+      <form class="card fr-form" id="form" novalidate></form>
+    </div>
+    <aside class="fr-side stack">
+      <section class="card" aria-labelledby="sum-h">
+        <div class="card-header"><h2 id="sum-h">Mission</h2><span class="body-s muted mono" id="sum-id"></span></div>
+        <ul class="list" id="summary"></ul>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var F = SS.forms;
+  // Missions that can have a report: completed ones (and the active one, if it was just completed on Mission details)
+  var eligible = D.missions.filter(function (m) { return m.state !== "available"; });
+  var due = eligible.filter(function (m) { return SS.reportState(m) === "due" || SS.reportState(m) === "draft"; });
+  var m = SS.mission(SS.param("id")) || due[0] || eligible[0];
+  var photos;
+
+  var OUTCOMES = [["All rescued", "task_alt"], ["Some rescued", "rule"], ["Not reached", "block"], ["Handed to another team", "group"]];
+  var HANDOVER = D.shelters.map(function (s) { return s.name; }).concat(["Medical facility", "Stayed in place", "Another team"]);
+
+  function summary() {
+    var t = D.types[m.type];
+    $("#sum-id").textContent = m.id;
+    var rows = [
+      ["group", "People", m.people + (m.peoplePlus ? "+" : "") + (m.vulnerable ? ", including " + m.vulnerable : "")],
+      ["location_on", "Location", m.landmark + ", " + m.area],
+      ["flag", "Priority", D.priorities[m.priority].label],
+      ["schedule", "Completed", m.state === "completed" ? (m.completedOn || "Today") + (m.times && m.times[3] ? ", " + m.times[3] : "") : "Not marked complete yet"]
+    ];
+    $("#summary").innerHTML =
+      '<li class="list-item"><span class="lead">' + SS.icon(t.icon) + '</span><span class="text"><span class="over">Type</span><span class="primary">' + t.label + '</span></span></li>' +
+      rows.map(function (r) { return '<li class="list-item"><span class="lead">' + SS.icon(r[0]) + '</span><span class="text"><span class="over">' + r[1] + '</span><span class="primary body-m">' + SS.esc(r[2]) + '</span></span></li>'; }).join("") +
+      (m.times ? '<li>' + SS.stepper(m) + '</li>' : "");
+  }
+
+  function chips(name, items, value) {
+    return '<div class="chip-row chip-select" data-name="' + name + '" role="group" aria-label="Outcome, choose one">' + items.map(function (i) {
+      return '<button type="button" class="chip" aria-pressed="' + (value === i[0]) + '" data-value="' + i[0] + '">' + SS.icon(i[1]) + i[0] + '</button>';
+    }).join("") + '</div>';
+  }
+
+  function render() {
+    var rep = SS.report(m) || {}, done = !!rep.submitted;
+    var v = function (k, d) { return rep[k] != null ? rep[k] : d; };
+    var pick = eligible.length > 1 && !SS.param("id");
+
+    $("#done").hidden = !done;
+    if (done) $("#done").innerHTML = SS.icon("task_alt") + '<div style="flex:1"><div class="title-m">Report submitted</div><div class="body-m">' +
+      '<span class="mono">' + rep.ref + '</span> · ' + rep.submitted + ' · with ' + D.command.name + ' for review</div></div>' +
+      '<a class="btn btn-text" href="missions.html#completed">Back to missions</a>';
+
+    $("#form").setAttribute("aria-disabled", done);
+    $("#form").innerHTML =
+      (pick && !done ? '<div class="field"><select id="f-mission">' + eligible.map(function (x) {
+          var st = SS.reportState(x);
+          return '<option value="' + x.id + '"' + (x === m ? " selected" : "") + '>' + x.id + ' · ' + D.types[x.type].label + ', ' + x.area.split(",")[0] + (st === "submitted" ? " (submitted)" : st === "due" ? " (report due)" : st === "draft" ? " (draft)" : "") + '</option>';
+        }).join("") + '</select><label for="f-mission">Mission</label></div>' : "") +
+      '<div class="q"><h2>' + (done ? "What you reported" : "What happened") + '</h2>' + (done ? "" : '<p class="body-s muted">All fields are required unless marked optional.</p>') + '</div>' +
+      '<div class="q" id="q-outcome"><span class="label-l">Outcome</span>' + chips("outcome", OUTCOMES, v("outcome", "")) + '</div>' +
+      '<div class="two">' +
+        '<div class="field" id="q-rescued"><input id="f-rescued" type="number" min="0" inputmode="numeric" value="' + v("rescued", m.rescued != null ? m.rescued : m.people) + '"' + (done ? " disabled" : "") + ' aria-describedby="f-rescued-s"><label for="f-rescued">People rescued</label>' +
+          (done ? "" : '<span class="support" id="f-rescued-s">Pre-filled from the mission. Check it.</span>') + '</div>' +
+        '<div class="field"><select id="f-handover"' + (done ? " disabled" : "") + '>' + HANDOVER.map(function (h) { return '<option' + (v("handover", m.handover) === h ? " selected" : "") + '>' + h + '</option>'; }).join("") + '</select><label for="f-handover">Handed over to</label></div>' +
+      '</div>' +
+      '<div class="field" id="q-summary"><textarea id="f-summary" rows="4" ' + (done ? 'disabled' : 'placeholder="e.g. Reached by the north lane. Ten people moved by boat; two needed first aid."') + '>' + SS.esc(v("summary", "")) + '</textarea><label for="f-summary">Situation and what you did</label></div>' +
+      '<div class="field"><textarea id="f-follow" rows="2" ' + (done ? 'disabled' : 'placeholder="e.g. Two elderly residents need a medical check tomorrow"') + '>' + SS.esc(v("follow", "") || (done ? "None" : "")) + '</textarea><label for="f-follow">Follow-up for command <span class="opt">(optional)</span></label></div>' +
+      (done ? "" : '<div class="q"><span class="label-l">Photos <span class="opt">(optional, up to 3)</span></span><div class="photos" id="f-photos"></div></div>' +
+        '<div class="fr-actions"><button type="submit" class="btn btn-filled">' + SS.icon("send") + 'Submit report</button>' +
+        '<button type="button" class="btn btn-outlined" id="f-draft">Save draft</button>' +
+        '<span class="saved" id="f-saved">' + (rep.savedAt ? "Draft saved at " + rep.savedAt : "") + '</span></div>');
+
+    if (!done) {
+      F.bindChips($("#form"), true);
+      photos = F.photos($("#f-photos"));
+      $("#f-draft").onclick = saveDraft;
+      var sel = $("#f-mission"); if (sel) sel.onchange = function () { m = SS.mission(sel.value); summary(); render(); };
+    }
+  }
+
+  function values() {
+    return {
+      outcome: F.picked($("#form"))[0] || "",
+      rescued: $("#f-rescued").value,
+      handover: $("#f-handover").value,
+      summary: $("#f-summary").value.trim(),
+      follow: $("#f-follow").value.trim()
+    };
+  }
+  function now() { return new Date().toTimeString().slice(0, 5); }
+  function saveDraft() {
+    var r = values(); r.savedAt = now();
+    SS.saveReport(m.id, r);
+    $("#f-saved").textContent = "Draft saved at " + r.savedAt;
+    SS.snackbar("Draft saved on this device");
+  }
+
+  // Validation: say what's missing next to the field; no colour-only errors
+  function clearErrors() { document.querySelectorAll(".invalid").forEach(function (n) { n.classList.remove("invalid"); }); document.querySelectorAll(".err").forEach(function (n) { n.remove(); }); }
+  function flag(id, msg) {
+    var box = $(id); box.classList.add("invalid");
+    var e = document.createElement("span"); e.className = "err"; e.innerHTML = SS.icon("error") + msg;
+    box.appendChild(e);
+  }
+
+  $("#form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if ($("#form").getAttribute("aria-disabled") === "true") return;
+    clearErrors();
+    var r = values(), bad = [];
+    if (!r.outcome) { flag("#q-outcome", "Choose an outcome"); bad.push("#q-outcome .chip"); }
+    if (r.rescued === "" || +r.rescued < 0) { flag("#q-rescued", "Enter how many people were rescued (0 if none)"); bad.push("#f-rescued"); }
+    if (r.summary.length < 10) { flag("#q-summary", "Add a short description (at least a sentence)"); bad.push("#f-summary"); }
+    if (bad.length) { $(bad[0]).focus(); SS.snackbar("Fill in the highlighted fields to submit."); return; }
+    var refId = "FR-2026-" + m.id.slice(-4);
+    r.ref = refId; r.submitted = "Today, " + now(); r.photos = photos.list.length;
+    SS.saveReport(m.id, r);
+    render();
+    window.scrollTo(0, 0);
+    F.receipt("Field report submitted", "task_alt", [
+      ["Reference", '<span class="mono">' + refId + '</span>'],
+      ["Mission", '<span class="mono">' + m.id + '</span>'],
+      ["Outcome", r.outcome + " · " + r.rescued + " rescued"],
+      ["Photos", r.photos ? r.photos + " attached" : "None"],
+      ["Status", '<span class="status active">With command for review</span>']
+    ], { label: "Back to missions", href: "missions.html#completed" });
+  });
+
+  summary();
+  render();
+});
+</script>
+</body>
+</html>

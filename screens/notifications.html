@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notifications · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* One readable column; an inbox doesn't need the full 1440 px */
+  #page.content { max-width: 920px; margin-inline: auto; }
+  .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+  .head-row .tabs { border-bottom: 0; }
+  .head-row .btn { margin-bottom: 4px; }
+
+  .group { display: grid; gap: var(--space-2); }
+  .group h2 { font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface-variant); }
+  .inbox { padding: 0 var(--space-2); }
+
+  /* Notification row: unread dot · icon · text (+ inline actions) · time */
+  .note-item { display: grid; grid-template-columns: 8px 40px minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-4) var(--space-3); }
+  .note-item + .note-item { border-top: 1px solid var(--md-sys-color-outline-variant); }
+  .note-item .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 16px; }
+  .note-item.unread .dot { background: var(--md-sys-color-primary); }
+  .note-item .lead { width: 40px; height: 40px; border-radius: 50%; display: grid; grid-template-columns: 40px; place-items: center; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
+  .note-item .lead.command { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+  .note-item .lead.hazard { background: #3a3f3a; color: #fff; }
+  .note-item .lead.mission { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .note-item .lead .icon { font-size: 20px; }
+  .note-item .text { display: grid; gap: 2px; }
+  .note-item .t { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font: var(--md-sys-typescale-body-large); }
+  .note-item.unread .t { font-weight: 700; }   /* audit: bold unread items */
+  .note-item .b { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .note-item .meta { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
+  .note-item .acts { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1); }
+  .note-item .acts .btn-text:first-child { margin-left: -12px; }
+  .note-item .side { display: grid; justify-items: end; gap: 2px; min-width: 104px; }  /* fixed so Mark read ↔ unread never reflows the text */
+  .note-item .side .btn-text { margin-right: -12px; }  /* labelled, not an icon: the two envelope icons looked alike (audit A8) */
+  .note-item .side .icon-btn .icon { font-size: 20px; }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="notifications" data-title="Notifications">
+<main id="page">
+  <div class="head-row">
+    <div class="tabs" role="tablist" aria-label="Notifications">
+      <button class="tab" role="tab" data-tab="all">All <span class="count" id="c-all"></span></button>
+      <button class="tab" role="tab" data-tab="unread">Unread <span class="count" id="c-unread"></span></button>
+    </div>
+    <button class="btn btn-text" id="mark-all">Mark all as read</button>
+  </div>
+
+  <div class="chip-row" id="kinds" role="group" aria-label="Filter by type"></div>
+
+  <div class="stack" id="list" aria-live="polite"></div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var N = D.notifications;
+  var tab = (location.hash || "#all").slice(1), kinds = [];
+  var KINDS = { command: "Command", mission: "Alerts", hazard: "Hazards", shelter: "Shelters", report: "Reports", training: "Training" };
+
+  // Acknowledgements are kept in the browser (prototype); real ones go to command
+  var acks = SS.acks, setAck = SS.setAck;
+
+  $("#kinds").innerHTML = Object.keys(KINDS).filter(function (k) { return N.some(function (n) { return n.kind === k; }); })
+    .map(function (k) { return '<button class="chip" data-kind="' + k + '" aria-pressed="false">' + KINDS[k] + '</button>'; }).join("");
+
+  function when(min) { return min < 60 ? min + " min ago" : new Date(Date.now() - min * 60000).toTimeString().slice(0, 5); }
+
+  function item(n) {
+    var unread = !SS.isRead(n), a = acks()[n.id];
+    var acts = "";
+    if (n.ack) acts += a ? '<span class="status done">Acknowledged ' + a + '</span><button class="btn btn-text" data-unack="' + n.id + '">Undo</button>'
+                         : '<button class="btn btn-filled" data-ack="' + n.id + '">' + SS.icon("check") + 'Acknowledge</button>';
+    if (n.link) acts += '<a class="btn btn-text" href="' + n.link + '" data-open="' + n.id + '">' + n.linkLabel + '</a>';
+    return '<li class="note-item' + (unread ? " unread" : "") + '" data-id="' + n.id + '">' +
+      '<span class="dot" aria-hidden="true"></span>' +
+      '<span class="lead ' + n.kind + '">' + SS.icon(n.icon) + '</span>' +
+      '<div class="text">' +
+        '<span class="t">' + (unread ? '<span class="visually-hidden">Unread. </span>' : "") + '<span class="visually-hidden">' + KINDS[n.kind] + ': </span>' + SS.esc(n.title) + (n.priority ? SS.priorityChip(n.priority) : "") + '</span>' +
+        '<span class="b">' + SS.esc(n.body) + '</span>' +
+        (acts ? '<div class="acts">' + acts + '</div>' : "") +
+      '</div>' +
+      '<div class="side"><span class="meta">' + when(n.min) + '</span>' +
+        '<button class="btn btn-text" data-toggle="' + n.id + '">' + (unread ? "Mark read" : "Mark unread") + '</button></div>' +
+    '</li>';
+  }
+
+  function render() {
+    var unread = SS.unreadCount();
+    $("#c-all").textContent = N.length;
+    $("#c-unread").textContent = unread;
+    document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-selected", t.dataset.tab === tab); });
+    $("#mark-all").disabled = !unread;
+
+    var list = N.filter(function (n) { return (tab === "all" || !SS.isRead(n)) && (!kinds.length || kinds.indexOf(n.kind) > -1); })
+      .sort(function (a, b) { return a.min - b.min; });
+    var groups = [["Today", list.filter(function (n) { return n.min < 720; })], ["Yesterday", list.filter(function (n) { return n.min >= 720; })]];
+    $("#list").innerHTML = list.length
+      ? groups.filter(function (g) { return g[1].length; }).map(function (g) {
+          return '<section class="group"><h2>' + g[0] + '</h2><ul class="card inbox list">' + g[1].map(item).join("") + '</ul></section>';
+        }).join("")
+      : '<div class="card empty">' + SS.icon(tab === "unread" ? "done_all" : "notifications_none") +
+        '<h3>' + (tab === "unread" && !kinds.length ? "You're all caught up" : "Nothing here") + '</h3>' +
+        '<p>' + (kinds.length ? "No notifications match this filter." : "New messages from command and alerts near you will appear here.") + '</p>' +
+        (kinds.length ? '<button class="btn btn-outlined" id="clear">Clear filter</button>' : "") + '</div>';
+    var c = $("#clear"); if (c) c.onclick = function () { kinds = []; syncKinds(); render(); };
+  }
+  function syncKinds() { document.querySelectorAll("[data-kind]").forEach(function (b) { b.setAttribute("aria-pressed", kinds.indexOf(b.dataset.kind) > -1); }); }
+
+  document.querySelector(".tabs").addEventListener("click", function (e) {
+    var t = e.target.closest(".tab"); if (!t) return;
+    tab = t.dataset.tab; history.replaceState(null, "", "#" + tab); render();
+  });
+  $("#kinds").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-kind]"); if (!b) return;
+    var k = b.dataset.kind, i = kinds.indexOf(k);
+    if (i > -1) kinds.splice(i, 1); else kinds.push(k);
+    syncKinds(); render();
+  });
+
+  $("#list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ack],[data-unack],[data-toggle],[data-open]"); if (!b) return;
+    if (b.dataset.ack) {
+      var id = b.dataset.ack, before = SS.readMap();
+      setAck(id, new Date().toTimeString().slice(0, 5)); SS.setRead(id, true); render();
+      SS.snackbar("Acknowledged. " + D.command.officer + " can see it.", "Undo", function () { setAck(id, null); SS.setReadMap(before); render(); });
+    } else if (b.dataset.unack) {
+      setAck(b.dataset.unack, null); render();
+    } else if (b.dataset.toggle) {
+      var n = N.filter(function (x) { return x.id === b.dataset.toggle; })[0];
+      SS.setRead(n.id, !SS.isRead(n)); render();
+    } else if (b.dataset.open) {
+      SS.setRead(b.dataset.open, true);  // then follow the link
+    }
+  });
+
+  $("#mark-all").addEventListener("click", function () {
+    var before = SS.readMap(), all = {};
+    N.forEach(function (n) { all[n.id] = true; });
+    SS.setReadMap(all); render();
+    SS.snackbar("All marked as read", "Undo", function () { SS.setReadMap(before); render(); });
+  });
+
+  render();
+});
+</script>
+</body>
+</html>

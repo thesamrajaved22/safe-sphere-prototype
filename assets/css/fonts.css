@@ -1,0 +1,16 @@
+/* Fonts bundled locally so the prototype works without a connection (audit A1, 2026-10-28).
+   Roboto and Roboto Mono: Latin, variable weight. Material Symbols Rounded: subset to the icon names
+   used in this prototype. A new icon that isn't in the subset shows as its name: re-download the subset
+   (see CLAUDE.md, section 5) after adding one. Fonts: SIL Open Font License / Apache 2.0. */
+@font-face {
+  font-family: "Roboto"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("../fonts/roboto.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto Mono"; font-style: normal; font-weight: 100 700; font-display: swap;
+  src: url("../fonts/roboto-mono.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Material Symbols Rounded"; font-style: normal; font-weight: 100 700; font-display: block;
+  src: url("../fonts/material-symbols-rounded.woff2") format("woff2");
+}

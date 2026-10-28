@@ -4,10 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home · Safe Sphere</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="../assets/css/tokens.css">
 <link rel="stylesheet" href="../assets/css/components.css">
 <style>
@@ -37,6 +35,8 @@
   /* Alerts — carousel, cards keep their natural (compact) height */
   #alerts-sec { grid-area: alerts; display: flex; flex-direction: column; gap: var(--space-3); }
   #alerts-sec .carousel { position: relative; }
+  #alerts-sec .carousel.paused .carousel-arrow { display: none; }
+  #filters .menu-wrap:last-child .menu { left: auto; right: 0; }  /* right-aligned chips: last menu opens leftwards */
   #unavailable { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(560px, calc(100% - 32px));
                  padding: var(--space-3) var(--space-4); background: var(--md-sys-color-surface-container-high); border: 0; box-shadow: var(--md-sys-elevation-2); }
 
@@ -73,7 +73,7 @@
     .active-strip .prog, .active-strip .acts { grid-column: 1 / -1; }
   }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/app.js"></script>
 </head>
@@ -94,17 +94,12 @@
     <section id="alerts-sec" aria-labelledby="alerts-h">
       <div class="row between">
         <h2 class="section-title" id="alerts-h">Incoming alerts <span class="count" id="alert-count"></span></h2>
-        <div class="row">
-          <div class="chip-row" id="filters"></div>
-          <div class="carousel-nav">
-            <span class="pos" id="car-pos" aria-live="polite"></span>
-            <button class="icon-btn" id="car-prev" aria-label="Previous alerts"><span class="icon">chevron_left</span></button>
-            <button class="icon-btn" id="car-next" aria-label="Next alerts"><span class="icon">chevron_right</span></button>
-          </div>
-        </div>
+        <div class="chip-row" id="filters"></div>
       </div>
-      <div class="carousel">
+      <div class="carousel has-arrows">
         <div class="carousel-track" id="alerts" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Incoming alerts"></div>
+        <button class="carousel-arrow prev" aria-label="Previous alerts" hidden><span class="icon">chevron_left</span></button>
+        <button class="carousel-arrow next" aria-label="Next alerts" hidden><span class="icon">chevron_right</span></button>
         <!-- Sits on top of the dimmed cards, so going unavailable never changes the layout -->
         <div id="unavailable" hidden class="card row" role="status">
           <span class="icon">notifications_paused</span>
@@ -131,11 +126,11 @@
       <section class="card" id="map-card" aria-labelledby="map-h">
         <div class="card-header">
           <h2 id="map-h">Nearby</h2>
-          <a class="btn btn-text" href="coming-soon.html?s=map">Open map</a>
+          <a class="btn btn-text" href="map.html">Open map</a>
         </div>
         <div class="map" id="map">
           <div class="map-chips">
-            <button class="chip selected" id="tog-shelters" aria-pressed="true"><span class="icon">home</span>View shelters</button>
+            <button class="chip" id="tog-shelters" aria-pressed="false"><span class="icon">home</span>View shelters</button>
             <button class="chip" id="tog-flood" aria-pressed="false"><span class="icon">flood</span>View flood map</button>
           </div>
         </div>
@@ -148,7 +143,7 @@
           <span class="status new" id="cmd-new"></span>
         </div>
         <ul class="msg-list" id="msgs"></ul>
-        <a class="btn btn-text" href="coming-soon.html?s=notifications">All messages</a>
+        <a class="btn btn-text" href="notifications.html">All messages</a>
       </section>
     </div>
   </div>
@@ -205,6 +200,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   // ----- Alerts carousel (5 most urgent; full list lives in Missions) -----
+  var car = SS.carousel($("#alerts"), $("#alerts-sec .carousel"));
   function render() {
     var maxKm = filters.distance.length ? Math.max.apply(null, filters.distance.map(Number)) : Infinity;
     var list = alerts.filter(function (m) {
@@ -218,32 +214,14 @@ document.addEventListener("DOMContentLoaded", function () {
       ? list.slice(0, 5).map(function (m) { return SS.missionCard(m, { minimal: true }); }).join("")
       : '<div class="card empty">' + SS.icon("filter_alt_off") + '<h3>No alerts match these filters</h3><p>Clear a filter to see more alerts nearby.</p></div>';
     track.scrollLeft = 0;
-    updateNav();
+    car.update();
     $("#subhead").textContent = D.responder.zone;
     var avail = SS.isAvailable();
     $("#unavailable").hidden = avail;
     track.style.opacity = avail ? 1 : .4;
     track.style.pointerEvents = avail ? "" : "none";   // no accepting alerts while unavailable
+    $("#alerts-sec .carousel").classList.toggle("paused", !avail);   // arrows hide too
   }
-  function cardStep() {
-    var track = $("#alerts"), card = track.firstElementChild;
-    return card ? card.getBoundingClientRect().width + 16 : track.clientWidth;
-  }
-  function updateNav() {
-    var track = $("#alerts"), n = track.classList.contains("is-empty") ? 0 : track.children.length;
-    var per = Math.max(1, Math.round(track.clientWidth / cardStep()));
-    var first = Math.round(track.scrollLeft / cardStep());
-    var last = Math.min(n, first + per);
-    $("#car-pos").textContent = n ? (first + 1) + (last > first + 1 ? "–" + last : "") + " of " + n : "";
-    $("#car-prev").disabled = first <= 0;
-    $("#car-next").disabled = last >= n;
-    $(".carousel-nav").style.visibility = n > per ? "visible" : "hidden";
-  }
-  $("#car-prev").addEventListener("click", function () { $("#alerts").scrollBy({ left: -cardStep() }); });
-  $("#car-next").addEventListener("click", function () { $("#alerts").scrollBy({ left: cardStep() }); });
-  var navTimer;
-  $("#alerts").addEventListener("scroll", function () { clearTimeout(navTimer); navTimer = setTimeout(updateNav, 80); });
-  window.addEventListener("resize", updateNav);
   render();
 
   // Accept with undo (M3 snackbar pattern); its pin leaves the map too
@@ -299,9 +277,10 @@ document.addEventListener("DOMContentLoaded", function () {
   }).join("");
 
   // ----- Map: alerts always; shelters and flood extent are toggles; fitted to every pin -----
-  var layers = { shelters: true, flood: false };
+  // Shelters start off: on this small map they piled up on the alert pins (audit A6). One tap brings them back
+  var layers = { shelters: false, flood: false };
   function legend() {
-    var items = [["#ba1a1a", "Critical"], ["#e57373", "High"], ["#9aa29a", "Low"]];
+    var items = [["#ba1a1a", "Critical"], ["#e57373", "High"], ["#6f786f", "Low"]];
     if (layers.shelters) items.push(["#2b5ea7", "Shelter"]);
     if (layers.flood) items.push(["rgba(43,94,167,.35)", "Flood zone"]);
     $("#legend").innerHTML = items.map(function (i) { return '<span><i style="background:' + i[0] + '"></i>' + i[1] + '</span>'; }).join("");
@@ -322,7 +301,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     var shelterLayer = L.layerGroup(D.shelters.map(function (s) {
       return L.marker([s.lat, s.lng], { icon: m.pin("shelter", "home") }).bindTooltip(s.name + " · " + (s.free ? s.free + " of " + s.cap + " free" : "Full"));
-    })).addTo(m.map);
+    }));
     var floodLayer = L.layerGroup(D.floodZones.map(function (z) {
       return L.polygon(z.points, { color: "#2b5ea7", weight: 1.5, fillColor: "#2b5ea7", fillOpacity: z.level === "Severe" ? .35 : .2 })
         .bindTooltip(z.name + " · " + z.level);

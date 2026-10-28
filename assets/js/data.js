@@ -112,7 +112,9 @@ window.SS_DATA = {
       area: "Church Street, Bihara", landmark: "Eldeco Disabled Society",
       lat: 26.9390, lng: 81.1700, distanceKm: 2.0, reportedMin: 1440,
       note: "Seven disabled people and others rescued from the roof. Handed over to Community Hall.",
-      completedLabel: "Yesterday · 10 rescued"
+      completedLabel: "Yesterday · 10 rescued", completedOn: "Yesterday",
+      times: ["09:12", "09:15", "09:41", "10:55"], rescued: 10, handover: "Community Hall",
+      report: "due"
     },
     {
       id: "MSN-2025-0117", state: "completed", stage: 3,
@@ -121,7 +123,11 @@ window.SS_DATA = {
       area: "Dumri, Sarwa", landmark: "Dumri Ghat",
       lat: 26.9550, lng: 81.1500, distanceKm: 4.8, reportedMin: 2880,
       note: "Family of eight moved to Civic Sports Centre.",
-      completedLabel: "23 Oct · 8 rescued"
+      completedLabel: "23 Oct · 8 rescued", completedOn: "23 Oct",
+      times: ["16:20", "16:24", "16:58", "17:40"], rescued: 8, handover: "Civic Sports Centre",
+      // field report already submitted (shown read-only)
+      report: { ref: "FR-2026-0117", submitted: "23 Oct, 18:05", outcome: "All rescued", rescued: 8, handover: "Civic Sports Centre",
+                summary: "Family of eight on a rooftop at Dumri Ghat. Reached by boat, all moved to Civic Sports Centre. One child treated for a minor cut on site.", followUp: false }
     }
   ],
 
@@ -131,9 +137,36 @@ window.SS_DATA = {
     { name: "Low-lying wards · south-east", level: "Moderate", points: [[26.912, 81.215], [26.906, 81.252], [26.894, 81.250], [26.897, 81.218]] }
   ],
 
+  // Verified hazards (mock) — shown on the Map screen
+  hazards: [
+    { id: "HZD-2026-0087", type: "Bridge damaged", icon: "warning", name: "Karkari bridge", note: "Water over the deck. Avoid.", lat: 26.9085, lng: 81.2245, min: 4 },
+    { id: "HZD-2026-0089", type: "Flooded road", icon: "flood", name: "Gauzganj market road", note: "Knee-deep past the market. Use the north lane.", lat: 26.9295, lng: 81.1880, min: 21 },
+    { id: "HZD-2026-0090", type: "Live wires", icon: "bolt", name: "Mahuaganj crossing", note: "Pole down near the school gate.", lat: 26.9420, lng: 81.2060, min: 35 }
+  ],
+
+  // Sorted nearest first. Map cards and Mission details show the first 3; the Shelters screen lists all.
+  // stepFree: no stairs at entry. facilities: what's on site (Shelters screen details)
   shelters: [
-    { id: "A", name: "Community Hall", lat: 26.9230, lng: 81.1890, km: 1.4, free: 24, cap: 80, access: "Step-free entry · accessible toilet", updated: "6 min ago" },
-    { id: "B", name: "Civic Sports Centre", lat: 26.9380, lng: 81.2050, km: 2.1, free: 8, cap: 120, access: "Ramp access · assistance desk", updated: "12 min ago" },
-    { id: "C", name: "Riverside Relief Hub", lat: 26.9150, lng: 81.1750, km: 2.8, free: 0, cap: 60, access: "Stairs at entry", updated: "3 min ago" }
+    { id: "A", name: "Community Hall", lat: 26.9230, lng: 81.1890, km: 1.4, free: 24, cap: 80, access: "Step-free entry · accessible toilet", stepFree: true, updated: "6 min ago",
+      facilities: ["Drinking water", "First aid", "Hot meals"], contact: "Meena Yadav", phone: "+91 94150 31120" },
+    { id: "B", name: "Civic Sports Centre", lat: 26.9380, lng: 81.2050, km: 2.1, free: 8, cap: 120, access: "Ramp access · assistance desk", stepFree: true, updated: "12 min ago",
+      facilities: ["Drinking water", "Medical team", "Hot meals", "Phone charging"], contact: "Arjun Mishra", phone: "+91 94150 31188" },
+    { id: "C", name: "Riverside Relief Hub", lat: 26.9150, lng: 81.1750, km: 2.8, free: 0, cap: 60, access: "Stairs at entry", stepFree: false, updated: "3 min ago",
+      facilities: ["Drinking water", "Dry rations"], contact: "Salim Khan", phone: "+91 94150 31207" },
+    { id: "D", name: "Mahuaganj Primary School", lat: 26.9470, lng: 81.2160, km: 3.4, free: 40, cap: 150, access: "Step-free entry · ground floor only", stepFree: true, updated: "18 min ago",
+      facilities: ["Drinking water", "First aid", "Dry rations"], contact: "Kavita Singh", phone: "+91 94150 31245" },
+    { id: "E", name: "Sarwa Panchayat Bhawan", lat: 26.9580, lng: 81.1650, km: 4.6, free: 12, cap: 50, access: "Stairs at entry · ramp on request", stepFree: false, updated: "25 min ago",
+      facilities: ["Drinking water", "Dry rations"], contact: "Ramesh Pal", phone: "+91 94150 31260" }
+  ],
+
+  // Inbox (Notifications screen). min = minutes ago; read state is kept in the browser per viewer.
+  notifications: [
+    { id: "N-118", kind: "command", icon: "campaign", title: "Command requests an access check", body: "Confirm the north-lane approach to Baitherkhana is passable before you enter. Reply to Anand Verma.", min: 3, priority: "high", ack: true, link: "mission-details.html?id=MSN-2025-0123", linkLabel: "Open mission" },
+    { id: "N-117", kind: "hazard", icon: "warning", title: "New hazard: Karkari bridge damaged", body: "Water over the deck. Avoid the bridge; use the Haidergarh road.", min: 4, link: "map.html", linkLabel: "View on map" },
+    { id: "N-116", kind: "mission", icon: "medical_services", title: "New alert: Medical help · 16 people", body: "Bansjari, Mahuaganj · 2.4 km away. Two people injured.", min: 5, priority: "critical", link: "mission-details.html?id=ALT-2025-0451", linkLabel: "View alert" },
+    { id: "N-115", kind: "shelter", icon: "home", title: "Riverside Relief Hub is full", body: "Send evacuees to Community Hall (24 free) or Civic Sports Centre (8 free).", min: 9, read: true, link: "shelters.html", linkLabel: "See shelters" },
+    { id: "N-114", kind: "command", icon: "campaign", title: "Boat team B reaches Sarwa by 15:10", body: "From Anand Verma. No action needed.", min: 12, read: true },
+    { id: "N-110", kind: "report", icon: "description", title: "Field report due: Eldeco Disabled Society", body: "Mission MSN-2025-0119 finished yesterday. Submit the report today.", min: 240, read: true, link: "mission-details.html?id=MSN-2025-0119", linkLabel: "Open mission" },
+    { id: "N-104", kind: "training", icon: "school", title: "Continue Flood safety basics", body: "You're 25% through. Pick it up when you're off duty.", min: 1500, read: true, link: "coming-soon.html?s=training", linkLabel: "Resume lesson" }
   ]
 };

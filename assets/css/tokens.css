@@ -45,6 +45,11 @@
   --md-sys-color-scrim: #000000;
   --md-sys-color-shadow: #000000;
 
+  /* Extended: SOS. Solid red with white text in BOTH themes (not redefined under dark):
+     M3's dark error role is pale pink, which doesn't read as an emergency action (audit A2) */
+  --ss-sos: #ba1a1a;
+  --ss-on-sos: #ffffff;
+
   /* Extended: warning (amber) */
   --md-ext-color-warning: #8a5100;
   --md-ext-color-on-warning: #ffffff;
@@ -77,7 +82,7 @@
   --md-sys-typescale-body-small: 400 12px/16px var(--md-ref-typeface-plain);
   --md-sys-typescale-label-large: 500 14px/20px var(--md-ref-typeface-plain);
   --md-sys-typescale-label-medium: 500 12px/16px var(--md-ref-typeface-plain);
-  --md-sys-typescale-label-small: 500 11px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-small: 500 12px/16px var(--md-ref-typeface-plain);  /* M3 says 11 px; raised to 12 so no text is below 12 px (audit A9) */
 
   /* ---------- Shape ---------- */
   --md-sys-shape-corner-none: 0;

@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Missions · Safe Sphere</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+<link rel="stylesheet" href="../assets/css/fonts.css">
 <link rel="stylesheet" href="../assets/css/tokens.css">
 <link rel="stylesheet" href="../assets/css/components.css">
 <style>
@@ -93,7 +91,7 @@ document.addEventListener("DOMContentLoaded", function () {
       '<p class="note">' + SS.esc(m.note) + '</p>' +
       SS.stepper(m) +
       '<div class="foot">' + nextStep(m, href) +
-        '<a class="btn btn-outlined" href="' + href + '#navigate">' + SS.icon("near_me") + 'Navigate</a>' +
+        '<a class="btn btn-outlined" href="navigation.html?id=' + m.id + '">' + SS.icon("near_me") + 'Navigate</a>' +
         '<a class="btn btn-text" href="' + href + '">Open mission</a></div>' +
       '</div></article>';
   }

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Route briefing · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Desktop briefing before you set off: map (left) + what to know, top to bottom (right). Turn-by-turn is handed to the phone. */
+  .nav-layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--space-6); align-items: start; }
+  @media (max-width: 1100px) { .nav-layout { grid-template-columns: 1fr; } }
+  .map-card { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-3); padding: var(--space-4); height: calc(100dvh - 112px); min-height: 560px; position: sticky; top: 88px; }
+  .map-card .map { min-height: 0; height: 100%; }
+  @media (max-width: 1100px) { .map-card { position: static; height: 480px; min-height: 0; } }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 6px 16px; font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
+  .legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-row i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .legend-row i.dia { border-radius: 2px; transform: rotate(45deg); width: 9px; height: 9px; }
+  .legend-row i.line { width: 16px; height: 0; border-radius: 0; border-top: 3px dashed; }
+  .legend-row i.area { border-radius: 2px; }
+
+  .brief { display: grid; gap: var(--space-4); align-content: start; }
+  .brief .head { display: grid; gap: 4px; }
+  .brief .head .t { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font: var(--md-sys-typescale-title-large); }
+  .brief .head .sub { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .trip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-low); }
+  .trip div { display: grid; }
+  .trip b { font: var(--md-sys-typescale-title-medium); }   /* below the mission title (title-large) in the hierarchy */
+  .trip span { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
+  .brief .list-item { align-items: flex-start; }
+  .brief .list-item .lead { margin-top: 2px; }
+  .brief .list-item .text { gap: 2px; }
+  .brief .list-item .primary { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface); }
+  .brief .row-acts { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: 4px; }
+  .brief .row-acts .btn-text:first-child { margin-left: -12px; }
+  /* text buttons with a leading icon: line the icon up with the card text (12 px padding − 4 px icon offset) */
+  .brief .row-acts .btn-text:first-child:has(> .icon:first-child) { margin-left: -8px; }
+  .brief .lead.hz { background: #3a3f3a; color: #fff; }
+  .hz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .brief .acts { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-4); border-top: 1px solid var(--md-sys-color-outline-variant); }
+  .brief .acts .btn-text { margin-left: 0; padding-left: 20px; }   /* box edge and icon line up with Send to my phone above (text-button icon sits 4 px further in) */
+  .brief .note { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); display: flex; gap: 6px; align-items: center; }
+  .brief .note .icon { font-size: 16px; }
+</style>
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script src="../assets/js/forms.js"></script>
+</head>
+<body data-page="missions" data-title="Route briefing" data-back="missions.html">
+<script>if (new URLSearchParams(location.search).get("id")) document.body.dataset.back = "mission-details.html?id=" + new URLSearchParams(location.search).get("id");</script>
+<main id="page">
+  <div class="nav-layout">
+    <section class="card map-card" aria-label="Route map">
+      <div class="map" id="map" role="region" aria-label="Map: route to the scene and to the drop-off shelter"></div>
+      <div class="legend-row" id="legend"></div>
+    </section>
+    <section class="card brief" id="brief" aria-label="Route brief"></section>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var r = D.responder.location;
+  var m = SS.mission(SS.param("id")) || D.missions.filter(function (x) { return x.state === "active"; })[0];
+  var t = D.types[m.type];
+  var ACCESS_REQ = "N-118";   // command's "confirm the north lane" request (Notifications)
+
+  // ----- Geometry: straight-line km, and a point's distance from the route line -----
+  function km(a, b) {
+    var R = 6371, dLat = (b[0] - a[0]) * Math.PI / 180, dLng = (b[1] - a[1]) * Math.PI / 180;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  function kmFromLine(p, a, b) {
+    var k = Math.cos(a[0] * Math.PI / 180) * 111.32, toXY = function (q) { return [(q[1] - a[1]) * k, (q[0] - a[0]) * 110.57]; };
+    var P = toXY(p), B = toXY(b), len = B[0] * B[0] + B[1] * B[1];
+    var u = len ? Math.max(0, Math.min(1, (P[0] * B[0] + P[1] * B[1]) / len)) : 0;
+    return Math.hypot(P[0] - u * B[0], P[1] - u * B[1]);
+  }
+  var you = [r.lat, r.lng], scene = [m.lat, m.lng];
+  var near = D.hazards.map(function (h) { return { h: h, d: kmFromLine([h.lat, h.lng], you, scene) }; })
+    .filter(function (x) { return x.d <= 0.6; }).sort(function (a, b) { return a.d - b.d; });
+
+  // ----- Drop-off: the one chosen on Shelters, else the nearest shelter that fits everyone -----
+  var dropId = null; try { dropId = localStorage.getItem("ss-dropoff"); } catch (e) {}
+  var chosen = !!dropId && D.shelters.some(function (s) { return s.id === dropId; });
+  var drop = chosen ? D.shelters.filter(function (s) { return s.id === dropId; })[0]
+    : D.shelters.filter(function (s) { return s.free >= m.people; }).sort(function (a, b) { return km(scene, [a.lat, a.lng]) - km(scene, [b.lat, b.lng]); })[0];
+
+  function brief() {
+    var ack = SS.acks()[ACCESS_REQ];
+    var item = function (icon, over, body, cls) { return '<li class="list-item"><span class="lead' + (cls ? " " + cls : "") + '">' + SS.icon(icon) + '</span><span class="text"><span class="over">' + over + '</span>' + body + '</span></li>'; };
+    var gmaps = "https://www.google.com/maps/dir/?api=1&destination=" + m.lat + "," + m.lng + "&travelmode=driving";
+
+    $("#brief").innerHTML =
+      '<div class="head"><span class="t">' + t.label + ' · ' + m.people + (m.peoplePlus ? "+" : "") + ' people ' + SS.priorityChip(m.priority) + '</span>' +
+        '<span class="sub">' + SS.esc(m.landmark) + ', ' + SS.esc(m.area) + (m.state === "active" ? ' · ' + D.stages[m.stage] : "") + '</span></div>' +
+      '<div class="trip"><div><b>' + m.distanceKm + ' km</b><span>to the scene</span></div><div><b>~' + (m.etaMin || Math.round(m.distanceKm * 5)) + ' min</b><span>estimated</span></div>' +
+        (drop ? '<div><b>' + km(scene, [drop.lat, drop.lng]).toFixed(1) + ' km</b><span>scene to drop-off</span></div>' : "") + '</div>' +
+      '<ul class="list">' +
+        (m.access ? item("route", "Approach",
+          '<span class="primary">' + SS.esc(m.access) + '</span>' +
+          '<div class="row-acts">' + (ack ? '<span class="status done">Approach confirmed to command ' + ack + '</span>'
+            : '<span class="body-s muted">Command asked you to confirm this approach.</span><button class="btn btn-tonal" id="ack">' + SS.icon("check") + 'Confirm</button>') + '</div>') : "") +
+        item("warning", "Hazards near the route",
+          near.length ? '<ul class="hz-list">' + near.map(function (x) {
+            return '<li class="primary"><b>' + x.h.type + '</b> · ' + SS.esc(x.h.name) + ' <span class="muted">· ' + (x.d < 0.1 ? "on the route" : Math.round(x.d * 1000) + " m off") + '</span></li>';
+          }).join("") + '</ul><span class="body-s muted">' + SS.esc(near[0].h.note) + '</span>'
+          : '<span class="primary">None reported within 600 m</span>', "hz") +
+        item("pin_drop", "On arrival",
+          '<span class="primary">' + SS.esc(m.note) + '</span>' +
+          (m.reporter ? '<div class="row-acts"><a class="btn btn-text" href="tel:' + m.reporter.phone.replace(/\s/g, "") + '">' + SS.icon("call") + 'Call ' + SS.esc(m.reporter.name.split(" ")[0]) + '</a><span class="body-s muted">' + SS.esc(m.reporter.name.split(" · ")[1] || "") + '</span></div>' : "")) +
+        (drop ? item("home", chosen ? "Drop-off (your choice)" : "Drop-off (suggested)",
+          '<span class="primary"><b>' + drop.name + '</b> · ' + drop.free + ' of ' + drop.cap + ' free · ' + drop.access.split(" · ")[0] + '</span>' +
+          '<div class="row-acts"><a class="btn btn-text" href="shelters.html">Change</a></div>') : "") +
+      '</ul>' +
+      '<div class="acts">' +
+        '<button class="btn btn-filled" id="send-phone">' + SS.icon("send_to_mobile") + 'Send to my phone</button>' +
+        '<a class="btn btn-outlined" href="' + gmaps + '" target="_blank" rel="noopener">' + SS.icon("open_in_new") + 'Google Maps</a>' +
+        '<button class="btn btn-text" id="backup">' + SS.icon("group_add") + 'Request backup</button>' +
+      '</div>' +
+      '<p class="note">' + SS.icon("info") + 'Lines are straight-line guides, not roads. Confirm access with command.</p>';
+
+    var a = $("#ack");
+    if (a) a.onclick = function () {
+      SS.setAck(ACCESS_REQ, new Date().toTimeString().slice(0, 5)); SS.setRead(ACCESS_REQ, true); brief();
+      SS.snackbar("Approach confirmed. " + D.command.officer + " can see it.", "Undo", function () { SS.setAck(ACCESS_REQ, null); SS.setRead(ACCESS_REQ, false); brief(); });
+    };
+    $("#send-phone").onclick = function () { SS.snackbar("Route sent to your phone (" + D.responder.phone + "). Open the alert there to start."); };
+    $("#backup").onclick = function () { SS.forms.backup({ mission: m, back: { label: "Back to briefing" } }); };
+  }
+  brief();
+
+  // ----- Map: you → scene (green), scene → drop-off (blue), hazards, flood zones -----
+  $("#legend").innerHTML = [
+    '<span><i style="background:#1f6b3a"></i>You</span>',
+    '<span><i style="background:' + ({ critical: "#ba1a1a", high: "#e57373", low: "#6f786f" })[m.priority] + '"></i>Scene</span>',
+    '<span><i class="line" style="border-color:#1f6b3a"></i>To the scene</span>',
+    drop ? '<span><i style="background:#2b5ea7"></i>Drop-off</span><span><i class="line" style="border-color:#2b5ea7"></i>To the drop-off</span>' : "",
+    '<span><i class="dia" style="background:#3a3f3a"></i>Hazard</span>',
+    '<span><i class="area" style="background:rgba(43,94,167,.35)"></i>Flood zone</span>'
+  ].join("");
+
+  var mp = SS.map($("#map"), { zoom: 14, youLabel: true });
+  if (mp) {
+    var map = mp.map;
+    D.floodZones.forEach(function (z) {
+      L.polygon(z.points, { color: "#2b5ea7", weight: 1.5, fillColor: "#2b5ea7", fillOpacity: z.level === "Severe" ? .35 : .2 }).addTo(map).bindTooltip(z.name + " · " + z.level);
+    });
+    L.polyline([you, scene], { color: "#1f6b3a", weight: 4, dashArray: "6 8" }).addTo(map);
+    L.marker(scene, { icon: mp.pin(m.priority, t.icon), zIndexOffset: 500 }).addTo(map).bindTooltip(m.landmark, { permanent: true, direction: "top", offset: [10, -30] });
+    var pts = [you, scene];
+    if (drop) {
+      L.polyline([scene, [drop.lat, drop.lng]], { color: "#2b5ea7", weight: 4, dashArray: "6 8" }).addTo(map);
+      L.marker([drop.lat, drop.lng], { icon: mp.pin("shelter", "home") }).addTo(map).bindTooltip("Drop-off · " + drop.name, { permanent: true, direction: "right", offset: [14, 0] });
+      pts.push([drop.lat, drop.lng]);
+    }
+    D.hazards.forEach(function (h) {
+      var isNear = near.some(function (x) { return x.h === h; });
+      L.marker([h.lat, h.lng], { icon: mp.pin("hazard", h.icon), opacity: isNear ? 1 : .55 }).addTo(map).bindTooltip(h.type + " · " + h.name);
+      if (isNear) pts.push([h.lat, h.lng]);
+    });
+    setTimeout(function () { map.invalidateSize(); map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15 }); }, 0);
+  }
+});
+</script>
+</body>
+</html>

@@ -21,10 +21,10 @@
   var NAV = [
     { id: "home",     label: "Home",       icon: "home",          href: "screens/dashboard.html" },
     { id: "missions", label: "Missions",   icon: "assignment",    href: "screens/missions.html" },
-    { id: "map",      label: "Map",        icon: "map",           href: "screens/coming-soon.html?s=map" },
+    { id: "map",      label: "Map",        icon: "map",           href: "screens/map.html" },
     { id: "reports",  label: "Reports",    icon: "bar_chart",     href: "screens/coming-soon.html?s=reports" },
     { id: "training", label: "Training",   icon: "school",        href: "screens/coming-soon.html?s=training" },
-    { id: "help",     label: "Quick help", icon: "support",       href: "screens/coming-soon.html?s=help" },
+    { id: "help",     label: "Quick help", icon: "support",       href: "screens/quick-help.html" },
     { id: "settings", label: "Settings",   icon: "settings",      href: "screens/coming-soon.html?s=settings" }
   ];
 
@@ -114,6 +114,33 @@
           '<div class="foot">' + (m.state === "active" ? '<span class="coords mono">' + SS.coords(m.lat, m.lng) + " · " + m.id + "</span>" : "") + actions + "</div>" +
         "</div>" +
       "</article>";
+  };
+
+  // ---------- Carousel nav for a .carousel-track ----------
+  // Header style (Home alerts): nav = .carousel-nav with a .pos label ("1–3 of 5") + prev/next buttons, disabled at the ends.
+  // Overlay style (Map shelters): nav = the .carousel holding two .carousel-arrow buttons, hidden at the ends (as YouTube does).
+  // Call update() after re-rendering the track.
+  SS.carousel = function (track, nav) {
+    var btns = nav.querySelectorAll(nav.classList.contains("carousel") ? ".carousel-arrow" : "button"), pos = nav.querySelector(".pos"), timer;
+    var overlay = !pos;
+    function step() { var c = track.firstElementChild; return c ? c.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || 16) : track.clientWidth; }
+    function update() {
+      var n = track.classList.contains("is-empty") ? 0 : track.children.length;
+      var per = Math.max(1, Math.round(track.clientWidth / step()));
+      var first = Math.round(track.scrollLeft / step()), last = Math.min(n, first + per);
+      if (overlay) { btns[0].hidden = first <= 0; btns[1].hidden = last >= n; return; }
+      pos.textContent = n ? (first + 1) + (last > first + 1 ? "–" + last : "") + " of " + n : "";
+      btns[0].disabled = first <= 0;
+      btns[1].disabled = last >= n;
+      nav.style.visibility = n > per ? "visible" : "hidden";
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(update, 80); }
+    btns[0].addEventListener("click", function () { track.scrollBy({ left: -step() }); setTimeout(update, 450); });
+    btns[1].addEventListener("click", function () { track.scrollBy({ left: step() }); setTimeout(update, 450); });
+    track.addEventListener("scroll", later);
+    track.addEventListener("scrollend", update);
+    window.addEventListener("resize", update);
+    return { update: update };
   };
 
   // ---------- Stepper ----------
@@ -208,7 +235,8 @@
     var r = D.responder, now = new Date();
     var time = now.toTimeString().slice(0, 5);
     var dlg = SS.dialog(
-      '<div class="hero-icon" style="background:var(--md-sys-color-error);color:var(--md-sys-color-on-error)">' + SS.icon("sos", "fill") + "</div>" +
+      '<button class="icon-btn dialog-close" data-close aria-label="Close (SOS stays active)">' + SS.icon("close") + "</button>" +
+      '<div class="hero-icon" style="background:var(--ss-sos);color:var(--ss-on-sos)">' + SS.icon("sos", "fill") + "</div>" +
       "<h2>SOS sent</h2>" +
       '<p class="supporting">Your location is being shared live with command until you cancel.</p>' +
       '<dl class="receipt">' +
@@ -218,9 +246,8 @@
         '<div><dt>Command</dt><dd style="margin:0" id="sos-ack"><span class="status active">Notifying…</span></dd></div>' +
       "</dl>" +
       '<div class="actions">' +
-        '<button class="btn btn-text" style="color:var(--md-sys-color-error);margin-right:auto" id="sos-cancel">Cancel — false alarm</button>' +
-        '<button class="btn btn-outlined" data-close>Minimise</button>' +
-        '<a class="btn btn-filled" href="tel:' + D.command.phone.replace(/\s/g, "") + '">' + SS.icon("call") + "Call command</a>" +
+        '<button class="btn btn-outlined" style="color:var(--md-sys-color-error);margin-right:auto" id="sos-cancel">Cancel — false alarm</button>' +
+        '<a class="btn btn-filled" autofocus href="tel:' + D.command.phone.replace(/\s/g, "") + '">' + SS.icon("call") + "Call command</a>" +
       "</div>", "center");
     setTimeout(function () {
       var ack = document.getElementById("sos-ack");
@@ -241,6 +268,37 @@
   function getAvail() { try { return localStorage.getItem(AVAIL_KEY) !== "0"; } catch (e) { return true; } }
   function setAvail(v) { try { localStorage.setItem(AVAIL_KEY, v ? "1" : "0"); } catch (e) {} }
   SS.isAvailable = getAvail;
+
+  // ---------- Acknowledged command requests { id: "14:32" } (Notifications, Navigation briefing) ----------
+  var ACK_KEY = "ss-ack";
+  SS.acks = function () { try { return JSON.parse(localStorage.getItem(ACK_KEY)) || {}; } catch (e) { return {}; } };
+  SS.setAck = function (id, time) { var a = SS.acks(); if (time) a[id] = time; else delete a[id]; try { localStorage.setItem(ACK_KEY, JSON.stringify(a)); } catch (e) {} };
+
+  // ---------- Field reports: seed `report` on the mission ("due" or a submitted object), overridden by reports saved in this browser ----------
+  var REPORT_KEY = "ss-reports";
+  SS.reports = function () { try { return JSON.parse(localStorage.getItem(REPORT_KEY)) || {}; } catch (e) { return {}; } };
+  SS.saveReport = function (id, rep) { var all = SS.reports(); if (rep) all[id] = rep; else delete all[id]; try { localStorage.setItem(REPORT_KEY, JSON.stringify(all)); } catch (e) {} };
+  SS.report = function (m) { var saved = SS.reports()[m.id]; return saved || (typeof m.report === "object" ? m.report : null); };
+  SS.reportState = function (m) { var r = SS.report(m); return r && r.submitted ? "submitted" : r ? "draft" : m.state === "completed" ? "due" : "none"; };
+
+  // ---------- SOS hold, exposed so Quick help can offer a second SOS button ----------
+  SS.bindSos = function (btn) { bindSos(btn); };
+
+  // ---------- Notifications read state (per viewer, browser only) ----------
+  // Stored as { id: true|false } overrides on top of each item's seed `read` flag
+  var READ_KEY = "ss-read";
+  SS.readMap = function () { try { var m = JSON.parse(localStorage.getItem(READ_KEY)); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch (e) { return {}; } };
+  SS.setReadMap = function (m) { try { localStorage.setItem(READ_KEY, JSON.stringify(m)); } catch (e) {} SS.updateBell(); };
+  SS.setRead = function (id, on) { var m = SS.readMap(); m[id] = !!on; SS.setReadMap(m); };
+  SS.isRead = function (n) { var m = SS.readMap(); return n.id in m ? m[n.id] : !!n.read; };
+  SS.unreadCount = function () { return D.notifications.filter(function (n) { return !SS.isRead(n); }).length; };
+  SS.updateBell = function () {
+    var b = document.getElementById("bell"), n = SS.unreadCount();
+    if (!b) return;
+    b.setAttribute("aria-label", "Notifications" + (n ? ", " + n + " unread" : ""));
+    var badge = document.getElementById("bell-n");
+    badge.textContent = n; badge.hidden = !n;
+  };
 
   // ---------- Shell ----------
   function buildShell() {
@@ -266,7 +324,7 @@
         '<span class="sync" id="sync" title="Connection status"><span class="dot"></span><span>Live · synced <b id="sync-s">4</b> s ago</span></span>' +
         '<label class="switch" title="Receive new mission alerts"><input type="checkbox" id="avail"' + (avail ? " checked" : "") + '><span class="track"><span class="thumb">' + SS.icon("check") + '</span></span><span id="avail-lbl">' + (avail ? "Available" : "Unavailable") + "</span></label>" +
         '<button class="icon-btn" id="theme" aria-label="Toggle dark mode">' + SS.icon("dark_mode") + "</button>" +
-        '<a class="icon-btn" href="' + ROOT + 'screens/coming-soon.html?s=notifications" aria-label="Notifications, 3 unread">' + SS.icon("notifications") + '<span class="badge">3</span></a>' +
+        '<a class="icon-btn" id="bell" href="' + ROOT + 'screens/notifications.html">' + SS.icon("notifications") + '<span class="badge" id="bell-n"></span></a>' +
         '<a class="avatar" href="' + ROOT + 'screens/coming-soon.html?s=profile" aria-label="Profile">' + D.responder.initials + "</a>" +
       "</div></header>";
 
@@ -284,6 +342,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.getElementById("scrim").classList.contains("open")) SS.closeDialog(); });
 
     bindSos(document.getElementById("sos"));
+    SS.updateBell();
 
     document.getElementById("theme").addEventListener("click", function () {
       var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
@@ -335,7 +394,7 @@
       }
     });
     new Credit().addTo(map);
-    function pin(cls, icon) { return L.divIcon({ className: "", html: '<div class="pin ' + cls + '">' + (icon ? SS.icon(icon) : "") + "</div>", iconSize: [28, 28], iconAnchor: cls === "me" ? [9, 9] : cls === "shelter" ? [14, 14] : [4, 28] }); }
+    function pin(cls, icon) { return L.divIcon({ className: "", html: '<div class="pin ' + cls + '">' + (icon ? SS.icon(icon) : "") + "</div>", iconSize: [28, 28], iconAnchor: cls === "me" ? [9, 9] : cls === "hazard" ? [12, 12] : cls === "shelter" ? [14, 14] : [4, 28] }); }
     // youLabel: keep "You" visible (Mission details); elsewhere it shows on hover
     L.marker([r.lat, r.lng], { icon: pin("me"), title: "You" }).addTo(map).bindTooltip("You", opts && opts.youLabel ? { permanent: true, direction: "right", offset: [10, 0] } : {});
     return { map: map, pin: pin };

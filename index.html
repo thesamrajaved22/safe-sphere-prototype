@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Safe Sphere Prototype</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+<link rel="stylesheet" href="assets/css/fonts.css">
 <link rel="stylesheet" href="assets/css/tokens.css">
 <link rel="stylesheet" href="assets/css/components.css">
 <script>
@@ -59,14 +57,19 @@
   <section class="sprint">
     <h2 class="title-l">Planned <span class="status neutral">Next</span></h2>
     <div class="screens">
-      <span class="card screen planned"><span class="lead"><span class="icon">map</span></span><span class="text"><span class="title-m">Map · Shelters · Navigation</span><span class="body-m muted">Sprint 3</span></span></span>
+      <a class="card screen" href="screens/map.html"><span class="lead"><span class="icon">map</span></span><span class="text"><span class="title-m">Map</span><span class="body-m muted">Alerts, hazards, shelters with routes, flood zones, search</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/shelters.html"><span class="lead"><span class="icon">home</span></span><span class="text"><span class="title-m">Shelters</span><span class="body-m muted">Compare shelters, check fit for your group, set a drop-off</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/navigation.html?id=MSN-2025-0123"><span class="lead"><span class="icon">near_me</span></span><span class="text"><span class="title-m">Route briefing</span><span class="body-m muted">Desktop briefing before setting off: approach, hazards on route, drop-off, hand-off to phone</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/field-report.html"><span class="lead"><span class="icon">description</span></span><span class="text"><span class="title-m">Field report</span><span class="body-m muted">Post-mission form with validation, draft, photos and receipt (?id= any mission)</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/quick-help.html"><span class="lead"><span class="icon">support</span></span><span class="text"><span class="title-m">Quick help</span><span class="body-m muted">SOS first, backup, hazard, briefing, shelters, field report, unsafe areas</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/notifications.html"><span class="lead"><span class="icon">notifications</span></span><span class="text"><span class="title-m">Notifications</span><span class="body-m muted">Inbox by day, unread state, Acknowledge for command requests</span></span><span class="icon muted">chevron_right</span></a>
       <span class="card screen planned"><span class="lead"><span class="icon">edit_note</span></span><span class="text"><span class="title-m">Forms · Quick help · Notifications</span><span class="body-m muted">Sprint 3</span></span></span>
       <span class="card screen planned"><span class="lead"><span class="icon">bar_chart</span></span><span class="text"><span class="title-m">Reports · History · Settings · Profile · Auth</span><span class="body-m muted">Sprint 4</span></span></span>
       <span class="card screen planned"><span class="lead"><span class="icon">school</span></span><span class="text"><span class="title-m">Training · VR drill · SOP</span><span class="body-m muted">Sprint 5</span></span></span>
     </div>
   </section>
 
-  <p class="body-s muted">Fonts, icons and map tiles load from Google Fonts, cdnjs and CARTO, so an internet connection is needed. All data is fictional.</p>
+  <p class="body-s muted">Fonts, icons and map tiles load from Google Fonts, cdnjs and Esri, so an internet connection is needed. All data is fictional.</p>
 </div>
 </body>
 </html>

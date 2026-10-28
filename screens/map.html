@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Full-bleed map (Final PDF layout): search + layers top left, your mission top right, shelters along the bottom */
+  #page.content { padding: 0; max-width: none; display: block; }
+  .map-screen { position: relative; height: calc(100dvh - 64px); min-height: 600px; }
+  .map-screen .map { position: absolute; inset: 0; border-radius: 0; min-height: 0; }
+  /* ⓘ + legend sit 12 px above the shelter cards (cards are ~115 px tall, 16 px from the bottom; controls add a 10 px margin) */
+  .map-screen .leaflet-bottom.leaflet-left { bottom: 133px; }
+  /* Zoom sits in the true bottom-right corner, level with the cards' bottom edge */
+  .map-screen .leaflet-bottom.leaflet-right { bottom: 6px; right: 6px; }
+  @media (max-width: 1250px) { .map-screen .leaflet-bottom.leaflet-right { bottom: 182px; } }  /* cards + shelter bar reach the right edge: lift zoom above them */
+
+  .ov { position: absolute; z-index: 500; }
+  .ov-top { top: 16px; left: 16px; right: 392px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); pointer-events: none; }
+  .ov-top > * { pointer-events: auto; }
+  .floating { background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2); }
+
+  /* Search */
+  .bar { display: flex; align-items: center; gap: var(--space-3); width: 100%; pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  .search-wrap { position: relative; flex: 0 1 380px; min-width: 260px; }
+  .search { display: flex; align-items: center; gap: var(--space-2); height: 48px; padding: 0 4px 0 16px; border-radius: var(--md-sys-shape-corner-medium); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-large); }
+  /* type=search adds the browser's own (blue) clear button; hide it so only our × shows */
+  .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+  .search:focus-within { box-shadow: var(--md-sys-elevation-2), 0 0 0 2px var(--md-sys-color-primary); }
+  .search > .icon { color: var(--md-sys-color-on-surface-variant); }
+  .results { position: absolute; top: 56px; left: 0; right: 0; border-radius: var(--md-sys-shape-corner-medium); padding: var(--space-2) 0; list-style: none; margin: 0; }
+  .results button { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: 10px 16px; border: 0; background: none; cursor: pointer; text-align: left; color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-medium); }
+  .results button:hover, .results button:focus-visible { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); outline: 0; }
+  .results .icon { color: var(--md-sys-color-on-surface-variant); }
+  .results .muted { margin-left: auto; font: var(--md-sys-typescale-body-small); }
+  .results .none { padding: 10px 16px; color: var(--md-sys-color-on-surface-variant); }
+
+  /* Layer chips + legend */
+  .layer-chips { flex-wrap: nowrap; }
+  .layer-chips .chip { background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-1); }
+  .layer-chips .chip.selected { background: var(--md-sys-color-secondary-container); }
+  /* Legend sits in the bottom-left map corner, to the right of the ⓘ map-credit button */
+  .map-screen .leaflet-bottom.leaflet-left { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--space-2); }
+  .map-screen .leaflet-bottom.leaflet-left .leaflet-control { float: none; clear: none; margin-right: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-radius: var(--md-sys-shape-corner-small); font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); box-shadow: var(--md-sys-elevation-1); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .legend i.dia { border-radius: 2px; transform: rotate(45deg); width: 9px; height: 9px; }
+  .legend i.line { width: 16px; height: 0; border-radius: 0; border-top: 3px dashed; }
+
+  /* Your mission (pinned): title + priority, place · distance · stage, next step */
+  #pinned { top: 16px; right: 16px; width: 360px; padding: var(--space-4) var(--space-5); border: 0; display: grid; gap: var(--space-2); }
+  #pinned .title { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font: var(--md-sys-typescale-title-medium); }
+  #pinned .sub { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  #pinned .acts { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-2); }
+  #pinned.flash { box-shadow: var(--md-sys-elevation-2), 0 0 0 3px var(--md-sys-color-primary); }
+
+  /* Shelters along the bottom: carousel, 3 per view (all shelters, nearest first), arrows over its edges, All shelters link above */
+  #sh-ov { left: 16px; right: 16px; bottom: 16px; max-width: 1060px; display: grid; justify-items: end; gap: var(--space-2); pointer-events: none; }
+  #sh-ov > * { pointer-events: auto; }
+  #sh-ov .carousel { width: 100%; }
+  #sh-ov .carousel-track { padding: 6px; margin: -6px; scroll-padding: 6px; }  /* room for card shadows and the selected ring */
+  #all-sh { box-shadow: var(--md-sys-elevation-1); border-radius: var(--md-sys-shape-corner-medium); }  /* text button on a surface so it reads over the map; 12 px corners like the cards and search */
+  .sh { padding: var(--space-3) var(--space-4) var(--space-4); border-radius: var(--md-sys-shape-corner-medium); display: grid; gap: 2px; cursor: pointer; border: 0; text-align: left; color: inherit; font: inherit; }
+  .sh .top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); min-height: 40px; }
+  .sh .name { font: var(--md-sys-typescale-title-small); padding-top: 8px; }
+  .sh .top .icon-btn { margin: 0 -8px 0 0; }
+  .sh .top .status { margin-top: 6px; }
+  .sh .sub { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sh.sel { box-shadow: var(--md-sys-elevation-2), 0 0 0 2px #2b5ea7; }
+  .sh.sel .icon-btn { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+
+  /* Popups */
+  .pop { display: grid; gap: 4px; }
+  .pop .t { display: flex; align-items: center; gap: var(--space-2); font: var(--md-sys-typescale-title-small); padding-right: 16px; }
+  .pop .m { color: var(--md-sys-color-on-surface-variant); }
+  .pop .btn { justify-self: start; margin: 6px 0 0 -12px; }
+
+  @media (max-width: 1100px) {
+    .ov-top { right: 16px; }
+    #pinned { top: auto; bottom: 172px; }
+  }
+</style>
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="map" data-title="Map">
+<main id="page">
+  <div class="map-screen">
+    <div class="map" id="map" role="region" aria-label="Map of alerts, hazards and shelters"></div>
+
+    <div class="ov ov-top">
+      <div class="bar">
+      <div class="search-wrap">
+        <div class="search floating">
+          <span class="icon">search</span>
+          <input id="q" type="search" placeholder="e.g. Sarwa, Community Hall" aria-label="Search places, alerts and shelters" autocomplete="off" aria-controls="results">
+          <button class="icon-btn" id="q-clear" aria-label="Clear search" hidden><span class="icon">close</span></button>
+        </div>
+        <ul class="results floating" id="results" role="listbox" hidden></ul>
+      </div>
+      <div class="chip-row layer-chips" role="group" aria-label="Map layers">
+        <button class="chip selected" data-layer="alerts" aria-pressed="true"><span class="icon">campaign</span>Alerts</button>
+        <button class="chip selected" data-layer="hazards" aria-pressed="true"><span class="icon">warning</span>Hazards</button>
+        <button class="chip selected" data-layer="shelters" aria-pressed="true"><span class="icon">home</span>Shelters</button>
+        <button class="chip" data-layer="flood" aria-pressed="false"><span class="icon">flood</span>Flood zones</button>
+      </div>
+      </div>
+    </div>
+
+    <section class="ov card floating" id="pinned" aria-label="Your active mission"></section>
+
+    <div class="ov" id="sh-ov">
+      <a class="btn btn-text floating" id="all-sh" href="shelters.html">All shelters</a>
+      <div class="carousel has-arrows">
+        <div class="carousel-track" id="shelters" role="region" aria-roledescription="carousel" aria-label="Shelters, nearest first"></div>
+        <button class="carousel-arrow prev" aria-label="Previous shelters" hidden><span class="icon">chevron_left</span></button>
+        <button class="carousel-arrow next" aria-label="Next shelters" hidden><span class="icon">chevron_right</span></button>
+      </div>
+    </div>
+    <div class="legend floating" id="legend" aria-label="Legend"></div>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var r = D.responder.location;
+  var active = D.missions.filter(function (m) { return m.state === "active"; })[0];
+  var alerts = D.missions.filter(function (m) { return m.state === "available"; });
+  var show = { alerts: true, hazards: true, shelters: true, flood: false };
+  var selShelter = null;
+
+  // ----- Your mission: same pattern as Home (next step with Undo + Open mission) -----
+  var NEXT = [["Start route", "near_me"], ["Mark on scene", "pin_drop"], ["Complete mission", "task_alt"]];
+  function now() { return new Date().toTimeString().slice(0, 5); }
+  function renderPinned() {
+    if (!active) { $("#pinned").hidden = true; return; }
+    var t = D.types[active.type], href = "mission-details.html?id=" + active.id, n = NEXT[Math.min(active.stage, 2)];
+    $("#pinned").innerHTML =
+      '<div class="title">' + t.label + ' · ' + active.people + ' people ' + SS.priorityChip(active.priority) + '</div>' +
+      '<div class="sub">' + SS.esc(active.area.split(",")[0]) + ' · ' + active.distanceKm + ' km · ' + D.stages[active.stage] + '</div>' +
+      '<div class="acts">' + (active.stage < 2
+        ? '<button class="btn btn-filled" id="next-step">' + SS.icon(n[1]) + n[0] + '</button>'
+        : '<a class="btn btn-filled" href="' + href + '">' + SS.icon(n[1]) + n[0] + '</a>') +
+        '<a class="btn btn-text" href="' + href + '">Open mission</a></div>';
+  }
+  renderPinned();
+  $("#pinned").addEventListener("click", function (e) {
+    if (!e.target.closest("#next-step")) return;
+    var prev = active.stage;
+    active.stage++; active.times[active.stage] = now();
+    renderPinned();
+    SS.snackbar("Marked " + D.stages[active.stage] + ". Command notified.", "Undo", function () {
+      active.times[active.stage] = null; active.stage = prev; renderPinned();
+    });
+  });
+  function flashPinned() { var p = $("#pinned"); p.classList.add("flash"); setTimeout(function () { p.classList.remove("flash"); }, 1200); }
+
+  // ----- Shelters (no photos or star ratings: capacity and access are what matter) -----
+  function renderShelters() {
+    $("#sh-ov").hidden = !show.shelters;
+    $("#shelters").innerHTML = show.shelters ? D.shelters.map(function (s) {
+      var pct = Math.round((s.cap - s.free) / s.cap * 100), full = s.free === 0, sel = selShelter === s.id;
+      return '<div class="sh card floating' + (sel ? " sel" : "") + '" data-shelter="' + s.id + '">' +
+        '<div class="top"><span class="name">' + s.name + '</span>' +
+          (full ? '<span class="status neutral">Full</span>'
+                : '<button class="icon-btn" data-route="' + s.id + '" aria-pressed="' + sel + '" aria-label="' + (sel ? "Hide route to " : "Show route to ") + s.name + '">' + SS.icon("directions") + '</button>') + '</div>' +
+        '<span class="sub">' + s.km + ' km · ' + s.access + '</span>' +
+        '<span class="cap-row"><span class="capacity' + (full ? " full" : s.free / s.cap < .15 ? " low" : "") + '" role="img" aria-label="' + pct + '% occupied"><span style="width:' + pct + '%"></span></span>' +
+          s.free + ' of ' + s.cap + ' free · ' + s.updated + '</span>' +
+      '</div>';
+    }).join("") : "";
+    shCar.update();
+  }
+  var shCar = SS.carousel($("#shelters"), $("#sh-ov .carousel"));
+  renderShelters();
+
+  // ----- Legend follows the layers -----
+  function legend() {
+    var items = [];
+    if (show.alerts) items.push('<span><i style="background:#ba1a1a"></i>Critical</span>', '<span><i style="background:#e57373"></i>High</span>', '<span><i style="background:#6f786f"></i>Low</span>');
+    if (show.hazards) items.push('<span><i class="dia" style="background:#3a3f3a"></i>Hazard</span>');
+    if (show.shelters) items.push('<span><i style="background:#2b5ea7"></i>Shelter</span>');
+    if (show.flood) items.push('<span><i style="background:rgba(43,94,167,.35)"></i>Flood zone</span>');
+    items.push('<span><i style="background:#1f6b3a"></i>You</span>', '<span><i class="line" style="border-color:#1f6b3a"></i>Route</span>');
+    $("#legend").innerHTML = items.join("");
+  }
+  legend();
+
+  var mp = SS.map($("#map"), { zoom: 13, youLabel: true });
+  if (!mp) return;
+  var map = mp.map, layers = {}, markers = {};
+  map.options.zoomSnap = 0.25;  // fit the live area tightly instead of jumping a whole zoom level
+  var Legend = L.Control.extend({ options: { position: "bottomleft" }, onAdd: function () { var el = $("#legend"); L.DomEvent.disableClickPropagation(el); return el; } });
+  new Legend().addTo(map);
+
+  function pop(html) { return L.popup({ closeButton: true, autoPanPaddingTopLeft: [24, 200], autoPanPaddingBottomRight: [400, 180] }).setContent(html); }
+
+  // Alerts (your mission always stays on the map)
+  layers.alerts = L.layerGroup(alerts.map(function (m) {
+    var t = D.types[m.type];
+    markers[m.id] = L.marker([m.lat, m.lng], { icon: mp.pin(m.priority, t.icon), title: t.label })
+      .bindTooltip(t.label + " · " + m.people + " people")
+      .bindPopup(pop('<div class="pop"><span class="t">' + t.label + ' ' + SS.priorityChip(m.priority) + '</span>' +
+        '<span>' + m.people + (m.peoplePlus ? "+" : "") + ' people · ' + SS.esc(m.area) + '</span>' +
+        '<span class="m">' + m.distanceKm + ' km · reported ' + SS.ago(m.reportedMin) + '</span>' +
+        '<a class="btn btn-text" href="mission-details.html?id=' + m.id + '">View details</a></div>'));
+    return markers[m.id];
+  })).addTo(map);
+  if (active) {
+    markers[active.id] = L.marker([active.lat, active.lng], { icon: mp.pin(active.priority, D.types[active.type].icon), zIndexOffset: 500 })
+      .bindTooltip("Your mission · " + D.types[active.type].label).addTo(map)
+      .on("click", flashPinned);
+    L.polyline([[r.lat, r.lng], [active.lat, active.lng]], { color: "#1f6b3a", weight: 4, dashArray: "6 8" }).addTo(map);
+  }
+
+  // Hazards
+  layers.hazards = L.layerGroup(D.hazards.map(function (h) {
+    markers[h.id] = L.marker([h.lat, h.lng], { icon: mp.pin("hazard", h.icon), title: h.type })
+      .bindTooltip(h.type + " · " + h.name)
+      .bindPopup(pop('<div class="pop"><span class="t">' + SS.icon(h.icon, "sm") + h.type + '</span><span>' + SS.esc(h.name) + '</span>' +
+        '<span class="m">' + SS.esc(h.note) + '</span><span class="m">Verified by command · ' + SS.ago(h.min) + '</span></div>'));
+    return markers[h.id];
+  })).addTo(map);
+
+  // Shelters
+  layers.shelters = L.layerGroup(D.shelters.map(function (s) {
+    markers["SH-" + s.id] = L.marker([s.lat, s.lng], { icon: mp.pin("shelter", "home"), title: s.name })
+      .bindTooltip(s.name + " · " + (s.free ? s.free + " of " + s.cap + " free" : "Full"))
+      .on("click", function () { selectShelter(s.id, true); });
+    return markers["SH-" + s.id];
+  })).addTo(map);
+
+  // Flood extent
+  layers.flood = L.layerGroup(D.floodZones.map(function (z) {
+    return L.polygon(z.points, { color: "#2b5ea7", weight: 1.5, fillColor: "#2b5ea7", fillOpacity: z.level === "Severe" ? .35 : .2 }).bindTooltip(z.name + " · " + z.level);
+  }));
+
+  // ----- Shelter route: straight-line guide from you, drawn on demand -----
+  var routeLine = null;
+  function selectShelter(id, scrollTo) {
+    var s = D.shelters.filter(function (x) { return x.id === id; })[0];
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    Object.keys(markers).forEach(function (k) { var el = markers[k].getElement && markers[k].getElement(); if (el) el.classList.remove("sel"); });
+    if (!s || selShelter === id) { selShelter = null; renderShelters(); return; }
+    selShelter = id; renderShelters();
+    var el = markers["SH-" + id].getElement(); if (el) el.classList.add("sel");
+    if (s.free > 0) {
+      routeLine = L.polyline([[r.lat, r.lng], [s.lat, s.lng]], { color: "#2b5ea7", weight: 4, dashArray: "6 8" }).addTo(map);
+      SS.snackbar("Route to " + s.name + " shown. It's a straight-line guide; confirm access with command.");
+    } else {
+      SS.snackbar(s.name + " is full. Choose another shelter.");
+    }
+    map.fitBounds(L.latLngBounds([[r.lat, r.lng], [s.lat, s.lng]]), { paddingTopLeft: [40, 180], paddingBottomRight: [400, 240], maxZoom: 15 });
+    // bring its card into view in the carousel (e.g. pin click, search, ?shelter=E)
+    var c = $('[data-shelter="' + id + '"]'), tr = $("#shelters");
+    if (c && !(c.offsetLeft >= tr.scrollLeft && c.offsetLeft + c.offsetWidth <= tr.scrollLeft + tr.clientWidth)) tr.scrollTo({ left: c.offsetLeft - 6 });
+  }
+  $("#shelters").addEventListener("click", function (e) {
+    var c = e.target.closest("[data-shelter]"); if (!c) return;
+    selectShelter(c.dataset.shelter);
+  });
+
+  // ----- Layer chips -----
+  document.querySelectorAll("[data-layer]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var k = b.dataset.layer; show[k] = !show[k];
+      b.classList.toggle("selected", show[k]); b.setAttribute("aria-pressed", show[k]);
+      if (show[k]) layers[k].addTo(map); else map.removeLayer(layers[k]);
+      if (k === "shelters") { if (!show.shelters && selShelter) selectShelter(selShelter); renderShelters(); }
+      legend();
+    });
+  });
+
+  // ----- Search: alerts, hazards and shelters by name or place -----
+  var index = alerts.map(function (m) { return { id: m.id, icon: D.types[m.type].icon, label: SS.esc(m.area), hint: D.types[m.type].label, text: m.area + " " + m.landmark + " " + D.types[m.type].label, ll: [m.lat, m.lng], layer: "alerts" }; })
+    .concat(active ? [{ id: active.id, icon: "push_pin", label: SS.esc(active.area), hint: "Your mission", text: active.area + " " + active.landmark, ll: [active.lat, active.lng] }] : [])
+    .concat(D.hazards.map(function (h) { return { id: h.id, icon: h.icon, label: SS.esc(h.name), hint: h.type, text: h.name + " " + h.type, ll: [h.lat, h.lng], layer: "hazards" }; }))
+    .concat(D.shelters.map(function (s) { return { id: "SH-" + s.id, shelter: s.id, icon: "home", label: s.name, hint: "Shelter", text: s.name + " shelter", ll: [s.lat, s.lng], layer: "shelters" }; }));
+  var hits = [];
+  function search() {
+    var q = $("#q").value.trim().toLowerCase();
+    $("#q-clear").hidden = !q;
+    if (!q) { $("#results").hidden = true; return; }
+    hits = index.filter(function (x) { return x.text.toLowerCase().indexOf(q) > -1; }).slice(0, 6);
+    $("#results").innerHTML = hits.length
+      ? hits.map(function (x, i) { return '<li><button role="option" data-hit="' + i + '">' + SS.icon(x.icon) + '<span>' + x.label + '</span><span class="muted">' + x.hint + '</span></button></li>'; }).join("")
+      : '<li class="none">No match. Try a village, landmark or shelter name.</li>';
+    $("#results").hidden = false;
+  }
+  function go(x) {
+    $("#results").hidden = true; $("#q").value = x.label.replace(/&amp;/g, "&");
+    if (x.layer && !show[x.layer]) document.querySelector('[data-layer="' + x.layer + '"]').click();
+    if (x.shelter) { if (selShelter !== x.shelter) selectShelter(x.shelter); return; }
+    if (active && x.id === active.id) { map.setView(x.ll, 15); flashPinned(); return; }
+    map.setView(x.ll, 15); markers[x.id].openPopup();
+  }
+  $("#q").addEventListener("input", search);
+  $("#q").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && hits[0]) { e.preventDefault(); go(hits[0]); }
+    if (e.key === "Escape") { $("#results").hidden = true; }
+    if (e.key === "ArrowDown" && !$("#results").hidden) { e.preventDefault(); var b = $("#results button"); if (b) b.focus(); }
+  });
+  $("#results").addEventListener("click", function (e) { var b = e.target.closest("[data-hit]"); if (b) go(hits[+b.dataset.hit]); });
+  $("#results").addEventListener("keydown", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var li = b.parentElement;
+    if (e.key === "ArrowDown" && li.nextElementSibling) { e.preventDefault(); li.nextElementSibling.querySelector("button").focus(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); if (li.previousElementSibling) li.previousElementSibling.querySelector("button").focus(); else $("#q").focus(); }
+    if (e.key === "Escape") { $("#results").hidden = true; $("#q").focus(); }
+  });
+  $("#q-clear").addEventListener("click", function () { $("#q").value = ""; search(); $("#q").focus(); });
+  document.addEventListener("click", function (e) { if (!e.target.closest(".search-wrap")) $("#results").hidden = true; });
+
+  // ----- Initial view: everything live, clear of the overlays; ?shelter=A opens with that route -----
+  function fitAll() {
+    map.invalidateSize();
+    var pts = alerts.concat(active ? [active] : []).map(function (m) { return [m.lat, m.lng]; })
+      .concat(D.shelters.map(function (s) { return [s.lat, s.lng]; }), D.hazards.map(function (h) { return [h.lat, h.lng]; }), [[r.lat, r.lng]]);
+    map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 130], paddingBottomRight: [400, 230], maxZoom: 14 });
+  }
+  setTimeout(function () {
+    fitAll();
+    if (SS.param("flood") && !show.flood) document.querySelector('[data-layer="flood"]').click();   // Quick help › View unsafe areas
+    var want = SS.param("shelter");
+    if (want && D.shelters.some(function (s) { return s.id === want; })) selectShelter(want);
+  }, 0);
+});
+</script>
+</body>
+</html>
