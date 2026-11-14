@@ -56,7 +56,7 @@
     <button class="btn btn-outlined" id="vr"><span class="icon" aria-hidden="true">view_in_ar</span>Send to VR headset</button></div>
   <div class="dr">
     <section class="card brief" aria-labelledby="b-h"><h3 id="b-h">Briefing</h3><p id="brief"></p>
-      <div class="steps" id="steps" aria-hidden="true"></div><span class="body-s muted" id="steps-lbl"></span></section>
+      <div class="steps" id="steps" aria-hidden="true"></div></section>
     <section class="card decide" id="decide" aria-live="polite"></section>
   </div>
 </main>
@@ -69,7 +69,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function steps() {
     $("#steps").innerHTML = S.steps.map(function (_, i) { return '<span' + (i < picks.length || i === at ? ' class="on"' : "") + '></span>'; }).join("");
-    $("#steps-lbl").textContent = at < S.steps.length ? "Decision " + (at + 1) + " of " + S.steps.length : "Debrief";
   }
 
   // A decision: choose, then every option shows why (the safest one is marked)

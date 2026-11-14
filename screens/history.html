@@ -30,7 +30,7 @@
   .hs-row .what a { display: inline-block; padding: 10px 0; margin: -10px 0; }   /* 40 px target, same look (QA) */
   .hs-row .what span, .hs-row .out span { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hs-row .out { display: grid; gap: 2px; font: var(--md-sys-typescale-body-medium); }
-  .hs-row .acts { display: flex; justify-content: flex-end; min-width: 140px; }
+  .hs-row .acts { display: flex; justify-content: flex-start; min-width: 140px; }   /* sits right after the status, no gap (audit B9) */
   @media (max-width: 900px) { .hs-row { grid-template-columns: 40px minmax(0, 1fr) auto; } .hs-row .out, .hs-row .rep { grid-column: 2; } }
 </style>
 <script src="../assets/js/data.js"></script>

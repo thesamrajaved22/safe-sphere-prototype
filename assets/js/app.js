@@ -476,7 +476,7 @@
         '<span class="sync" id="sync" title="Connection status"><span class="dot"></span><span>Live · synced <b id="sync-s">4</b> s ago</span></span>' +
         '<label class="switch" title="Receive new mission alerts"><input type="checkbox" id="avail"' + (avail ? " checked" : "") + '><span class="track"><span class="thumb">' + SS.icon("check") + '</span></span><span id="avail-lbl">' + (avail ? "Available" : "Unavailable") + "</span></label>" +
         '<a class="icon-btn" id="bell" href="' + ROOT + 'screens/notifications.html">' + SS.icon("notifications") + '<span class="badge" id="bell-n"></span></a>' +
-        '<a class="avatar" href="' + ROOT + 'screens/profile.html" aria-label="Profile, ' + SS.esc(D.responder.name) + '">' + D.responder.initials + "</a>" +
+        '<a class="avatar' + (page === "profile" ? ' active" aria-current="page' : "") + '" href="' + ROOT + 'screens/profile.html" aria-label="Profile, ' + SS.esc(D.responder.name) + '">' + D.responder.initials + "</a>" +
       "</div></header>";
 
     var app = document.createElement("div");

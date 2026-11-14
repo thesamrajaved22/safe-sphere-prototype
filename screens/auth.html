@@ -26,6 +26,14 @@
   .brand small { font: var(--md-sys-typescale-body-small); color: #b9cdb0; }
 
   .panel { display: grid; place-items: center; padding: var(--space-8) var(--space-6); overflow-y: auto; }
+  .panel-in { width: min(440px, 100%); display: grid; gap: var(--space-6); }
+
+  /* Emergency strip on every signed-out view: a locked-out responder can still get help (audit B2).
+     Numbers are shown as text too, because a tel: link does nothing on many desktops */
+  .emerg { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--md-sys-color-error); border-radius: var(--md-sys-shape-corner-medium);
+           font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface); }
+  .emerg > .icon { color: var(--md-sys-color-error); flex: none; }
+  .emerg a { color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; display: inline-block; padding: 10px 2px; margin: -10px -2px; white-space: nowrap; }
   .form { width: min(440px, 100%); display: grid; gap: var(--space-4); }
   .form h1 { font: var(--md-sys-typescale-headline-medium); }
   .form .lead { font: var(--md-sys-typescale-body-large); color: var(--md-sys-color-on-surface-variant); margin-top: calc(var(--space-2) * -1); }
@@ -36,6 +44,8 @@
   .form .alt a, .linkish { color: var(--md-sys-color-primary); font-weight: 500; text-decoration: none; }
   .form .alt a:hover, .linkish:hover { text-decoration: underline; }
   .form .alt a, .form > .linkish, #f .linkish { display: inline-block; padding: 10px 4px; margin: -10px -4px; }   /* 40 px targets, same look (QA) */
+  .help { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); padding: 0 16px; margin-top: calc(var(--space-2) * -1); }
+  .req { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
   .hint { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); background: var(--md-sys-color-surface-container); border-radius: var(--md-sys-shape-corner-small); padding: var(--space-2) var(--space-3); }
 
   .pw { position: relative; }
@@ -92,7 +102,7 @@
     </div>
     <small>For verified emergency responders only. Accounts are checked by your organisation.</small>
   </aside>
-  <section class="panel"><div class="form" id="view" aria-live="polite"></div></section>
+  <section class="panel"><div class="panel-in"><div class="form" id="view" aria-live="polite"></div><p class="emerg" id="emerg"></p></div></section>
 </main>
 
 <script>
@@ -100,6 +110,8 @@ document.addEventListener("DOMContentLoaded", function () {
   var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
   var LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#9ccee0" stroke-width="3"/><circle cx="20" cy="14" r="4" fill="#a8d8a0"/><path d="M8 25c4-3 8-3 12 0s8 3 12 0" fill="none" stroke="#a8d8a0" stroke-width="3" stroke-linecap="round"/></svg>';
   $("#logo").innerHTML = LOGO + "Safe Sphere";
+  var tel = function (n) { return '<a href="tel:' + n.replace(/\s/g, "") + '">' + n + '</a>'; };
+  $("#emerg").innerHTML = SS.icon("call") + '<span><b>In danger?</b> Call ' + tel(D.emergencyNumber) + ' · Command ' + tel(D.command.phone) + '</span>';
   var CODE = "123456";           // prototype: the code "sent" by email
   var pending = {};              // what the current flow is about (email, name)
   var ORGS = ["NDRF · National Disaster Response Force", "SDRF · State Disaster Response Force", "Civil Defence", "Fire and Emergency Services", "Registered NGO"];
@@ -131,13 +143,13 @@ document.addEventListener("DOMContentLoaded", function () {
         '<p class="hint">Prototype: any email and an 8+ character password; the code is ' + CODE + '. Try the password "wrongpass" to see the error.</p>';
     },
     signup: function () {
-      return '<h1>Create a responder account</h1><p class="lead">Your organisation checks every account before it can take missions.</p>' +
+      return '<h1>Create a responder account</h1><p class="lead">Your organisation checks every account before it can take missions.</p><p class="req">All fields are required.</p>' +
         '<form id="f" class="form" novalidate>' +
         field("name", "Full name", "text", ' autocomplete="name"') +
         '<div class="field" id="q-org"><select id="org"><option value="">Choose…</option>' + ORGS.map(function (o) { return '<option>' + o + '</option>'; }).join("") + '</select><label for="org">Organisation</label></div>' +
         '<div class="row2">' + field("email", "Organisation email", "email", ' autocomplete="email" placeholder="e.g. name@ndrf.gov.in"') + field("phone", "Mobile number", "tel", ' autocomplete="tel" placeholder="e.g. +91 94723 58650"') + '</div>' +
         '<div class="row2">' + field("pw", "Password", "password", ' autocomplete="new-password"') + field("pw2", "Confirm password", "password", ' autocomplete="new-password"') + '</div>' +
-        '<p class="hint" style="margin-top:-8px">At least 8 characters, with a number.</p>' +
+        '<p class="help">At least 8 characters, with a number.</p>' +
         '<div class="file" id="q-doc"><label class="btn btn-outlined" for="doc">' + SS.icon("upload_file") + 'Add ID document</label><input id="doc" type="file" accept="image/*,.pdf" hidden><span class="name" id="doc-name">Your organisation ID card (photo or PDF)</span></div>' +
         '<label class="check" id="q-terms"><input type="checkbox" id="terms"><span>I agree to the <a class="linkish" href="#signup" onclick="return false">terms and privacy notice</a>.</span></label>' +
         '<label class="check" id="q-deploy"><input type="checkbox" id="deploy"><span>I agree to be contacted during disaster deployments (needed to receive missions).</span></label>' +
@@ -154,7 +166,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!pending.verified) { location.hash = "forgot"; return ""; }
       return '<h1>Choose a new password</h1><p class="lead">For ' + SS.esc(pending.email) + '</p>' +
         '<form id="f" class="form" novalidate>' + field("pw", "New password", "password", ' autocomplete="new-password"') + field("pw2", "Confirm new password", "password", ' autocomplete="new-password"') +
-        '<p class="hint" style="margin-top:-8px">At least 8 characters, with a number.</p>' +
+        '<p class="help">At least 8 characters, with a number.</p>' +
         '<button class="btn btn-filled wide" type="submit">Save password</button></form>';
     },
     review: function () {

@@ -118,7 +118,7 @@
   <section class="fd-section card" id="priority">
     <header><h2 class="title-l">Priority &amp; status</h2><p class="body-m muted">Priority = how urgent the alert is (colour, icon and word). Status = where the mission is in its lifecycle. Each has its own shape so they're never confused.</p></header>
     <div class="sub">Priority · weight scale</div>
-    <p class="body-m muted" style="max-width:720px">One red hue that gets lighter as urgency drops: solid → tonal → outlined. Urgency reads from how heavy the pill looks, so it still works in greyscale and for colour-blind users. Amber is kept for mission status, and green for safe or done.</p>
+    <p class="body-m muted" style="max-width:720px">One red hue that gets lighter as urgency drops: solid → tonal → outlined. Urgency reads from how heavy the pill looks, so it still works in greyscale and for colour-blind users. Amber is kept for mission status, and green for safe or done. Critical uses its own token (<span class="mono">--ss-critical</span>) and stays solid red in dark mode too; High is a faint red tint there, so the order never flips.</p>
     <div class="demo-row" id="pri"></div>
     <div class="pin-row"><span><i style="background:#ba1a1a"></i>Critical pin</span><span><i style="background:#e57373"></i>High pin</span><span><i style="background:#6f786f"></i>Low pin</span></div>
     <div class="sub">Status</div>
@@ -328,6 +328,7 @@
           <input aria-label="Digit 3" style="width:48px;height:56px;border:1px solid var(--md-sys-color-outline);border-radius:var(--md-sys-shape-corner-small);background:var(--md-sys-color-surface-container-lowest)">
         </div>
         <p class="rule">${DO}<span>Typing moves to the next box, Backspace goes back, a pasted code fills all six. Resend unlocks after 30 s. A wrong code says so and how many tries are left; after 3, ask for a new code.</span></p>
+        <p class="rule">${DO}<span>Every signed-out view ends with the emergency strip: "In danger? Call 112 · Command +91 …". Numbers show as text as well as links, so a locked-out responder can still get help.</span></p>
       </div>
       <div class="stack-sm">
         <div class="sub">Flows</div>
@@ -348,7 +349,7 @@
       </div>
       <div class="stack-sm">
         <div class="sub">Lesson, drill, SOP</div>
-        <p class="rule">${DO}<span>Lesson: one section at a time, outline on the right, "Mark done · next section", then a short check. Wrong answers show the right one; all right completes the lesson.</span></p>
+        <p class="rule">${DO}<span>Lesson: one section at a time, outline on the right, "Mark done and continue", key points as neutral bullets, then a short check. Wrong answers show the right one; all right completes the lesson.</span></p>
         <p class="rule">${DO}<span>Drill: choose, then the safest option is outlined in green and your different pick in amber, each with why. Ends in a debrief (no pass/fail). "Send to VR headset" is a mock.</span></p>
         <p class="rule">${DO}<span>SOP: who approved it and when, instead of a "draft" banner; ticks are a memory aid on this device with Clear (Undo); the side card offers Request backup, Report a hazard and Call command.</span></p>
       </div>

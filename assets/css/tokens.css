@@ -54,6 +54,13 @@
   --ss-sos: #ba1a1a;
   --ss-on-sos: #ffffff;
 
+  /* Extended: priority weight scale (audit B1). Critical is solid red in BOTH themes, like SOS;
+     High is tonal and is redefined under dark so it stays lighter in weight than Critical */
+  --ss-critical: #ba1a1a;
+  --ss-on-critical: #ffffff;
+  --ss-high: #ffdad6;
+  --ss-on-high: #410002;
+
   /* Extended: warning (amber) */
   --md-ext-color-warning: #8a5100;
   --md-ext-color-on-warning: #ffffff;
@@ -124,6 +131,9 @@
 
 /* ---------- Colour: dark scheme ---------- */
 :root[data-theme="dark"] {
+  --ss-high: rgb(255 180 171 / .16);
+  --ss-on-high: #ffb4ab;
+
   --md-sys-color-primary: #98d4a4;
   --md-sys-color-on-primary: #00391a;
   --md-sys-color-primary-container: #005227;

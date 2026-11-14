@@ -41,7 +41,7 @@
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/app.js"></script>
 </head>
-<body data-page="" data-title="Profile">
+<body data-page="profile" data-title="Profile" data-back="dashboard.html">
 <main id="page">
   <div class="pf">
     <section class="card pf-head" id="head"></section>
@@ -66,12 +66,15 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+  // Back returns to wherever the avatar was clicked (Home if the page was opened directly)
+  var backBtn = document.querySelector('.top-bar .title a[aria-label="Back"]');
+  if (backBtn && history.length > 1) backBtn.addEventListener("click", function (e) { e.preventDefault(); history.back(); });
   var D = SS_DATA, R = D.responder, $ = function (s) { return document.querySelector(s); };
   var editing = false;
 
   function head() {
     $("#head").innerHTML = '<span class="pf-avatar" aria-hidden="true">' + R.initials + '</span>' +
-      '<span class="who"><h2>' + SS.esc(R.name) + '</h2><span class="meta">' + SS.esc(R.role) + ' · ' + SS.esc(R.org) + ' · <span class="mono">' + R.id + '</span></span>' +
+      '<span class="who"><h2>' + SS.esc(R.name) + '</h2><span class="meta">' + SS.esc(R.role) + ' · ' + SS.esc(R.org) + ' · ' + R.id + '</span>' +
       '<span class="meta">' + SS.esc(R.zone) + '</span></span>' +
       '<span class="status done">' + SS.icon("verified", "sm") + R.verification.status + '</span>';
   }

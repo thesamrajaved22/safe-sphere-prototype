@@ -25,6 +25,7 @@ window.SS_DATA = {
   },
 
   command: { name: "Barabanki Command", officer: "Anand Verma", phone: "+91 52482 22010" },
+  emergencyNumber: "112",   // public emergency number shown on the sign-in screens (sample region)
 
   // "Today" in the sample data is Thu 29 Oct 2026. Missions carry the day they were accepted (`day`),
   // so Home, Reports and Mission history count the same records (audit M1)

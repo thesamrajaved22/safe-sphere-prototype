@@ -164,6 +164,7 @@ button { font: inherit; color: inherit; }
   background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
   font: var(--md-sys-typescale-label-large); border: 0; cursor: pointer; text-decoration: none;
 }
+.avatar.active { box-shadow: 0 0 0 2px var(--md-sys-color-surface), 0 0 0 4px var(--md-sys-color-primary); }  /* on Profile, which has no rail item */
 
 /* ==========================================================================
    SOS — FAB in navigation rail, press-and-hold
@@ -221,8 +222,8 @@ button { font: inherit; color: inherit; }
   font: 700 12px/16px var(--md-ref-typeface-plain); letter-spacing: .06em; text-transform: uppercase;
 }
 .priority .icon { font-size: 16px; font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 20; }
-.priority.critical { background: var(--md-sys-color-error); color: var(--md-sys-color-on-error); }
-.priority.high     { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+.priority.critical { background: var(--ss-critical); color: var(--ss-on-critical); }
+.priority.high     { background: var(--ss-high); color: var(--ss-on-high); }
 .priority.low      { background: transparent; color: var(--md-sys-color-on-surface-variant); box-shadow: inset 0 0 0 1px var(--md-sys-color-outline); }
 
 /* Status chip */
@@ -262,7 +263,7 @@ button { font: inherit; color: inherit; }
   transition: box-shadow var(--md-sys-motion-duration-short) linear;
 }
 .mission:hover { box-shadow: var(--md-sys-elevation-1); }
-.mission.critical { --band: var(--md-sys-color-error); }
+.mission.critical { --band: var(--ss-critical); }
 .mission.high { --band: color-mix(in srgb, var(--md-sys-color-error) 45%, var(--md-sys-color-surface)); }
 .mission .band { background: var(--band); }
 .mission .body { padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-3); min-width: 0; }
@@ -488,6 +489,11 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .leaflet-container a.leaflet-popup-close-button { top: 6px; right: 6px; color: var(--md-sys-color-on-surface-variant); }
 .leaflet-container { font: var(--md-sys-typescale-body-small); background: var(--md-sys-color-surface-container); }
 :root[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+/* Zoom buttons follow the theme (Leaflet draws them white; audit B4) */
+.leaflet-bar { border: 1px solid var(--md-sys-color-outline-variant) !important; box-shadow: var(--md-sys-elevation-1) !important; }
+.leaflet-bar a, .leaflet-bar a:hover { background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); border-bottom-color: var(--md-sys-color-outline-variant); }
+.leaflet-bar a:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-lowest)); }
+.leaflet-bar a.leaflet-disabled { background: var(--md-sys-color-surface-container); color: var(--md-sys-color-outline); }
 
 /* Map credits — collapsed behind an ⓘ button (still required by the Esri / OpenStreetMap terms) */
 .map-credit { position: relative; }
