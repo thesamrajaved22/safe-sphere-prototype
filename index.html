@@ -82,9 +82,12 @@
   </section>
 
   <section class="sprint">
-    <h2 class="title-l">Planned <span class="status neutral">Later</span></h2>
+    <h2 class="title-l">Sprint 5 · Training and SOPs <span class="status done">Built</span></h2>
     <div class="screens">
-      <span class="card screen planned"><span class="lead"><span class="icon">school</span></span><span class="text"><span class="title-m">Training · VR drill · SOP</span><span class="body-m muted">Sprint 5</span></span></span>
+      <a class="card screen" href="screens/training.html"><span class="lead"><span class="icon">school</span></span><span class="text"><span class="title-m">Training</span><span class="body-m muted">Lessons by module, progress, team drills</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/lesson.html?id=l1"><span class="lead"><span class="icon">menu_book</span></span><span class="text"><span class="title-m">Lesson</span><span class="body-m muted">Sections, outline, short check (?id=l1…l6)</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/drill.html"><span class="lead"><span class="icon">view_in_ar</span></span><span class="text"><span class="title-m">VR evacuation drill</span><span class="body-m muted">Three decisions with feedback, then a debrief</span></span><span class="icon muted">chevron_right</span></a>
+      <a class="card screen" href="screens/sop.html"><span class="lead"><span class="icon">checklist</span></span><span class="text"><span class="title-m">Mission SOPs</span><span class="body-m muted">Approved checklists you can tick, with backup and hazard</span></span><span class="icon muted">chevron_right</span></a>
     </div>
   </section>
 
@@ -92,7 +95,7 @@
 <script>
   // Clears what the prototype keeps in this browser (missions, requests, drafts, read state); keeps the theme
   document.getElementById("reset").addEventListener("click", function () {
-    try { ["ss-missions", "ss-requests", "ss-reports", "ss-read", "ss-ack", "ss-dropoff", "ss-available", "ss-role", "ss-profile", "ss-settings"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    try { ["ss-missions", "ss-requests", "ss-reports", "ss-read", "ss-ack", "ss-dropoff", "ss-available", "ss-role", "ss-profile", "ss-settings", "ss-training", "ss-rsvp", "ss-drill", "ss-sop"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     this.textContent = "Demo data reset";
   });
 </script>

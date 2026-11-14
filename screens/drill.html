@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual evacuation drill · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Ext PDF drill, made to work: three decisions, feedback on every choice, a debrief at the end (no pass/fail).
+     The PDF's disclaimer banner is replaced by one quiet "training scenario" label (audit C4) */
+  .dr-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  .dr-head h2 { font: var(--md-sys-typescale-headline-small); }
+  .dr-head .btn { margin-left: auto; }
+  .dr { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-6); align-items: start; }
+  @media (max-width: 1000px) { .dr { grid-template-columns: 1fr; } }
+  .brief { padding: var(--space-5); display: grid; gap: var(--space-3); }
+  .brief h3 { font: var(--md-sys-typescale-title-medium); }
+  .brief p { font: var(--md-sys-typescale-body-large); }
+  .brief .tag { justify-self: start; }
+  .steps { display: flex; gap: var(--space-2); }
+  .steps span { flex: 1; height: 6px; border-radius: 3px; background: var(--md-sys-color-surface-container-high); }
+  .steps span.on { background: var(--md-sys-color-primary); }
+  .decide { padding: var(--space-5); display: grid; gap: var(--space-4); }
+  .decide .over { font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); }
+  .decide h3 { font: var(--md-sys-typescale-title-large); }
+  .opts { display: grid; gap: var(--space-3); }
+  .opt { display: grid; grid-template-columns: 24px 1fr; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--md-sys-color-outline-variant);
+         border-radius: var(--md-sys-shape-corner-medium); cursor: pointer; background: var(--md-sys-color-surface-container-lowest); }
+  .opt:hover { border-color: var(--md-sys-color-outline); }
+  .opt input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--md-sys-color-primary); }
+  .opt b { font: var(--md-sys-typescale-title-small); display: block; }
+  .opt .desc { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .opt.best { border: 2px solid var(--md-sys-color-primary); }
+  .opt.picked:not(.best) { border: 2px solid var(--md-ext-color-warning); }
+  .opt .why { grid-column: 2; display: flex; gap: var(--space-2); font: var(--md-sys-typescale-body-medium); margin-top: var(--space-2); color: var(--md-sys-color-on-surface); }
+  .opt .why .icon { font-size: 18px; flex: none; margin-top: 1px; }
+  .opt.best .why .icon { color: var(--md-sys-color-primary); }
+  .opt.picked:not(.best) .why .icon { color: var(--md-ext-color-warning); }
+  .decide .acts { display: flex; gap: var(--space-2); }
+  .sum li { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-3); padding: var(--space-3) 0; }
+  .sum li + li { border-top: 1px solid var(--md-sys-color-outline-variant); }
+  .sum ol { list-style: none; margin: 0; padding: 0; }
+  .sum .icon.ok { color: var(--md-sys-color-primary); }
+  .sum .icon.alt { color: var(--md-ext-color-warning); }
+  .sum b { font: var(--md-sys-typescale-title-small); display: block; }
+  .sum .desc { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="training" data-title="Training" data-back="training.html">
+<main id="page">
+  <div class="dr-head"><h2>Virtual evacuation drill</h2><span class="status neutral">Training scenario · fictional place</span>
+    <button class="btn btn-outlined" id="vr"><span class="icon" aria-hidden="true">view_in_ar</span>Send to VR headset</button></div>
+  <div class="dr">
+    <section class="card brief" aria-labelledby="b-h"><h3 id="b-h">Briefing</h3><p id="brief"></p>
+      <div class="steps" id="steps" aria-hidden="true"></div><span class="body-s muted" id="steps-lbl"></span></section>
+    <section class="card decide" id="decide" aria-live="polite"></section>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, S = D.training.scenario, $ = function (s) { return document.querySelector(s); };
+  var at = 0, picks = [];
+  $("#brief").textContent = S.briefing;
+
+  function steps() {
+    $("#steps").innerHTML = S.steps.map(function (_, i) { return '<span' + (i < picks.length || i === at ? ' class="on"' : "") + '></span>'; }).join("");
+    $("#steps-lbl").textContent = at < S.steps.length ? "Decision " + (at + 1) + " of " + S.steps.length : "Debrief";
+  }
+
+  // A decision: choose, then every option shows why (the safest one is marked)
+  function decision() {
+    var st = S.steps[at], answered = picks[at] != null;
+    $("#decide").innerHTML = '<span class="over">Decision ' + (at + 1) + ' of ' + S.steps.length + '</span><h3>' + st.q + '</h3>' +
+      '<div class="opts" role="radiogroup">' + st.options.map(function (o, k) {
+        var cls = answered ? (o.best ? " best" : "") + (picks[at] === k ? " picked" : "") : "";
+        return '<label class="opt' + cls + '"><input type="radio" name="opt" value="' + k + '"' + (answered ? " disabled" : "") + (picks[at] === k ? " checked" : "") + '>' +
+          '<span><b>' + o.t + '</b><span class="desc">' + o.d + '</span></span>' +
+          (answered && (o.best || picks[at] === k) ? '<span class="why">' + SS.icon(o.best ? "check_circle" : "info") + '<span>' + (o.best ? "Safest choice. " : "") + o.why + '</span></span>' : "") + '</label>';
+      }).join("") + '</div>' +
+      '<div class="acts">' + (answered
+        ? '<button class="btn btn-filled" id="next">' + (at === S.steps.length - 1 ? "See the debrief" : "Next decision") + '</button>'
+        : '<button class="btn btn-filled" id="choose">Choose</button>') + '</div>';
+    if ($("#choose")) $("#choose").onclick = function () {
+      var c = document.querySelector('input[name="opt"]:checked');
+      if (!c) { SS.snackbar("Pick an option first."); return; }
+      picks[at] = +c.value; decision(); steps();
+    };
+    if ($("#next")) $("#next").onclick = function () { at++; at < S.steps.length ? decision() : debrief(); steps(); };
+  }
+
+  // Debrief: what you chose against the safest choice. No score is recorded as a pass or fail
+  function debrief() {
+    var safest = picks.filter(function (k, i) { return S.steps[i].options[k].best; }).length;
+    try { var r = JSON.parse(localStorage.getItem("ss-drill")) || {}; r.d1 = { safest: safest, of: S.steps.length, on: "29 Oct" }; localStorage.setItem("ss-drill", JSON.stringify(r)); } catch (e) {}
+    $("#decide").innerHTML = '<span class="over">Debrief</span><h3>' + safest + ' of ' + S.steps.length + ' safest choices</h3>' +
+      '<p class="body-l">Talk through any different choices with your trainer: there can be good reasons for them on the day.</p>' +
+      '<div class="sum"><ol>' + S.steps.map(function (st, i) {
+        var o = st.options[picks[i]], best = st.options.filter(function (x) { return x.best; })[0];
+        return '<li>' + SS.icon(o.best ? "check_circle" : "info", o.best ? "ok" : "alt") + '<span><b>' + st.q + '</b><span class="desc">You chose: ' + o.t + (o.best ? "" : ". Safest: " + best.t) + '</span></span></li>';
+      }).join("") + '</ol></div>' +
+      '<div class="acts"><a class="btn btn-filled" href="training.html">Back to Training</a><button class="btn btn-text" id="again">Run it again</button></div>';
+    $("#again").onclick = function () { at = 0; picks = []; decision(); steps(); };
+  }
+
+  $("#vr").onclick = function () { SS.snackbar("Drill sent to your paired VR headset. Put it on to start."); };
+  decision(); steps();
+});
+</script>
+</body>
+</html>

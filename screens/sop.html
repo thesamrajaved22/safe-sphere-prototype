@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission SOPs · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Ext PDF "Quick Mission SOP", made usable: pick an SOP, tick as you go (remembered on this device), act from the side card.
+     The PDF's "draft, not approved" banner is replaced by who approved it and when (audit C4) */
+  .sp { display: grid; grid-template-columns: 260px minmax(0, 1fr) 300px; gap: var(--space-5); align-items: start; }
+  @media (max-width: 1200px) { .sp { grid-template-columns: 240px minmax(0, 1fr); } .sp .side { grid-column: 2; } }
+  @media (max-width: 800px) { .sp { grid-template-columns: 1fr; } .sp .side { grid-column: auto; } }
+  .sop-list { padding: var(--space-2); display: grid; gap: 2px; }
+  .sop-list a { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-3); border-radius: var(--md-sys-shape-corner-small);
+                text-decoration: none; color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-large); }
+  .sop-list a:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
+  .sop-list a[aria-current="page"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 500; }
+  .sop-list .icon { font-size: 20px; color: var(--md-sys-color-on-surface-variant); }
+  .sop-list a[aria-current="page"] .icon { color: inherit; }
+
+  .doc-head { display: flex; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
+  .doc-head .text { flex: 1; display: grid; gap: 2px; }
+  .doc-head h2 { font: var(--md-sys-typescale-headline-small); }
+  .doc-head .text > span { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .prog { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .prog .bar { flex: 1; max-width: 280px; height: 6px; border-radius: 3px; background: var(--md-sys-color-surface-container-high); overflow: hidden; }
+  .prog .bar span { display: block; height: 100%; background: var(--md-sys-color-primary); }
+  .groups { display: grid; gap: var(--space-4); }
+  .grp { padding: var(--space-4) var(--space-5); }
+  .grp h3 { font: var(--md-sys-typescale-title-medium); margin-bottom: var(--space-2); }
+  .grp label { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) 0; min-height: 40px; font: var(--md-sys-typescale-body-large); cursor: pointer; }
+  .grp input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--md-sys-color-primary); flex: none; }
+  .grp input:checked + span { color: var(--md-sys-color-on-surface-variant); text-decoration: line-through; }
+  .side { padding: var(--space-5); display: grid; gap: var(--space-3); }
+  .side h3 { font: var(--md-sys-typescale-title-medium); }
+  .side p { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .side .btn { justify-content: flex-start; }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script src="../assets/js/forms.js"></script>
+</head>
+<body data-page="help" data-title="Mission SOPs" data-back="quick-help.html">
+<main id="page">
+  <div class="sp">
+    <nav class="card sop-list" id="list" aria-label="SOPs"></nav>
+    <div><div class="doc-head" id="doc-head"></div><div class="prog" id="prog"></div><div class="groups" id="groups"></div></div>
+    <aside class="card side" aria-labelledby="chg-h">
+      <h3 id="chg-h">If conditions change</h3>
+      <p>Stop, tell command, and reassess. Don't push on because the checklist says so.</p>
+      <button class="btn btn-tonal" id="backup"><span class="icon" aria-hidden="true">group_add</span>Request backup</button>
+      <button class="btn btn-outlined" id="hazard"><span class="icon" aria-hidden="true">report</span>Report a hazard</button>
+      <a class="btn btn-text" href="tel:+915248222010" id="call"><span class="icon" aria-hidden="true">call</span>Call command</a>
+    </aside>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, $ = function (s) { return document.querySelector(s); };
+  var sop = D.sops.filter(function (x) { return x.id === SS.param("id"); })[0] || D.sops[0];
+  var KEY = "ss-sop";
+  function ticks() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function save(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
+
+  function render() {
+    var t = ticks()[sop.id] || [], total = sop.groups.reduce(function (n, g) { return n + g.items.length; }, 0);
+    $("#list").innerHTML = D.sops.map(function (x) {
+      return '<a href="sop.html?id=' + x.id + '"' + (x === sop ? ' aria-current="page"' : "") + '>' + SS.icon(x.icon) + x.title + '</a>';
+    }).join("");
+    $("#doc-head").innerHTML = '<span class="text"><h2>' + sop.title + '</h2><span>' + SS.icon("verified", "sm") + ' Approved by ' + sop.approved + ' · ' + sop.version + ' · updated ' + sop.updated + '</span></span>' +
+      (t.length ? '<button class="btn btn-text" id="reset">Clear ticks</button>' : "");
+    $("#prog").innerHTML = '<span class="bar" aria-hidden="true"><span style="width:' + (t.length / total * 100) + '%"></span></span>' + t.length + ' of ' + total + ' done';
+    $("#groups").innerHTML = sop.groups.map(function (g, gi) {
+      return '<section class="card grp"><h3>' + g.title + '</h3>' + g.items.map(function (it, ii) {
+        var k = gi + "-" + ii;
+        return '<label><input type="checkbox" data-k="' + k + '"' + (t.indexOf(k) > -1 ? " checked" : "") + '><span>' + it + '</span></label>';
+      }).join("") + '</section>';
+    }).join("");
+    if ($("#reset")) $("#reset").onclick = function () {
+      var all = ticks(), before = all[sop.id]; delete all[sop.id]; save(all); render();
+      SS.snackbar("Ticks cleared.", "Undo", function () { var a = ticks(); a[sop.id] = before; save(a); render(); });
+    };
+    document.title = sop.title + " · Safe Sphere";
+  }
+
+  // Ticks are a memory aid on this device, kept per SOP
+  $("#groups").addEventListener("change", function (e) {
+    var k = e.target.dataset.k; if (!k) return;
+    var all = ticks(), t = all[sop.id] || [];
+    if (e.target.checked) t.push(k); else t = t.filter(function (x) { return x !== k; });
+    all[sop.id] = t; save(all);
+    var total = sop.groups.reduce(function (n, g) { return n + g.items.length; }, 0);
+    render();
+    if (t.length === total) SS.snackbar("Checklist complete.");
+  });
+
+  var active = SS.activeMissions()[0], back = { label: "Back to the SOP" };
+  $("#backup").onclick = function () { SS.forms.backup({ mission: active, back: back }); };
+  $("#hazard").onclick = function () { SS.forms.hazard({ back: back }); };
+  $("#call").href = "tel:" + D.command.phone.replace(/\s/g, "");
+  render();
+});
+</script>
+</body>
+</html>

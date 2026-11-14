@@ -23,7 +23,7 @@
     { id: "missions", label: "Missions",   icon: "assignment",    href: "screens/missions.html" },
     { id: "map",      label: "Map",        icon: "map",           href: "screens/map.html" },
     { id: "reports",  label: "Reports",    icon: "bar_chart",     href: "screens/reports.html" },
-    { id: "training", label: "Training",   icon: "school",        href: "screens/coming-soon.html?s=training" },
+    { id: "training", label: "Training",   icon: "school",        href: "screens/training.html" },
     { id: "help",     label: "Quick help", icon: "support",       href: "screens/quick-help.html" },
     { id: "settings", label: "Settings",   icon: "settings",      href: "screens/settings.html" }
   ];
@@ -108,6 +108,26 @@
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.missions.length - a.missions.length || a.name.localeCompare(b.name); });
   };
+  // ---------- Training progress (browser), on top of the data's starting point ----------
+  // { lessonId: { done: [sectionIndex…], score: n, completedOn: "29 Oct" } }
+  var TR_KEY = "ss-training";
+  SS.progress = function (id) {
+    var all; try { all = JSON.parse(localStorage.getItem(TR_KEY)); } catch (e) {}
+    var p = (all && all[id]) || (D.training.seed[id]) || {};
+    return { done: (p.done || []).slice(), score: p.score, completedOn: p.completedOn };
+  };
+  SS.saveProgress = function (id, p) {
+    var all; try { all = JSON.parse(localStorage.getItem(TR_KEY)) || {}; } catch (e) { all = {}; }
+    Object.keys(D.training.seed).forEach(function (k) { if (!(k in all)) all[k] = D.training.seed[k]; });
+    all[id] = p; try { localStorage.setItem(TR_KEY, JSON.stringify(all)); } catch (e) {}
+  };
+  // 0–100: sections read count for most of it; passing the check finishes it
+  SS.lessonPct = function (id) {
+    var L = D.training.lessons[id], p = SS.progress(id);
+    if (p.completedOn) return 100;
+    return Math.min(95, Math.round(p.done.length / L.sections.length * 100));   // the short check finishes the last 5%
+  };
+
   SS.fmtMin = function (min) { return Math.floor(min / 60) + " h " + (min % 60) + " m"; };
   SS.canAccept = function () { return SS.activeMissions().length < SS.MAX_ACTIVE; };
   SS.accept = function (m) {

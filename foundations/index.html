@@ -47,7 +47,7 @@
     <nav class="toc" aria-label="On this page">
       <a class="chip" href="#color">Colour</a><a class="chip" href="#type">Type</a><a class="chip" href="#shape">Shape &amp; elevation</a>
       <a class="chip" href="#buttons">Buttons</a><a class="chip" href="#priority">Priority &amp; status</a><a class="chip" href="#mission">Mission card</a>
-      <a class="chip" href="#stepper">Stepper</a><a class="chip" href="#inputs">Inputs</a><a class="chip" href="#patterns">Patterns</a><a class="chip" href="#sprint3">Map, shelters &amp; forms</a><a class="chip" href="#roles">Mission limit</a><a class="chip" href="#reports">Reports &amp; history</a><a class="chip" href="#account">Profile &amp; settings</a><a class="chip" href="#auth">Sign in</a>
+      <a class="chip" href="#stepper">Stepper</a><a class="chip" href="#inputs">Inputs</a><a class="chip" href="#patterns">Patterns</a><a class="chip" href="#sprint3">Map, shelters &amp; forms</a><a class="chip" href="#roles">Mission limit</a><a class="chip" href="#reports">Reports &amp; history</a><a class="chip" href="#account">Profile &amp; settings</a><a class="chip" href="#auth">Sign in</a><a class="chip" href="#training">Training &amp; SOPs</a>
     </nav>
   </section>
 
@@ -333,6 +333,24 @@
         <div class="sub">Flows</div>
         <p class="rule">${DO}<span>Log in → code (two-step is on by default) → Home. Sign up → email code → "Your profile is under review" with the 4 steps; no access until approved. Forgot password → code → new password → "Password changed" → Log in.</span></p>
         <p class="rule dont">${DONT}<span>No "You're all set! Sign up" after registering (audit M7): the account isn't usable until the organisation approves it.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="fd-section card" id="training">
+    <header><h2 class="title-l">Training, drills &amp; SOPs (Sprint 5)</h2><p class="body-m muted">Progress, drill debriefs, team sign-ups and SOP ticks are kept in the browser (<span class="mono">SS.progress / SS.saveProgress / SS.lessonPct</span>).</p></header>
+    <div class="fd-grid2">
+      <div class="stack-sm">
+        <div class="sub">Lesson card states</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><span class="status neutral">Not started</span><span class="status active">25% done</span><span class="status new">Required by 15 Nov</span><span class="status done">Completed 21 Oct</span></div>
+        <p class="rule">${DO}<span>Every card is a different lesson with an icon, a one-line summary, minutes, a progress bar and one text action (Start / Resume / Review).</span></p>
+        <p class="rule dont">${DONT}<span>No repeated cards with the same photo and title (the Final PDF did this).</span></p>
+      </div>
+      <div class="stack-sm">
+        <div class="sub">Lesson, drill, SOP</div>
+        <p class="rule">${DO}<span>Lesson: one section at a time, outline on the right, "Mark done · next section", then a short check. Wrong answers show the right one; all right completes the lesson.</span></p>
+        <p class="rule">${DO}<span>Drill: choose, then the safest option is outlined in green and your different pick in amber, each with why. Ends in a debrief (no pass/fail). "Send to VR headset" is a mock.</span></p>
+        <p class="rule">${DO}<span>SOP: who approved it and when, instead of a "draft" banner; ticks are a memory aid on this device with Clear (Undo); the side card offers Request backup, Report a hazard and Call command.</span></p>
       </div>
     </div>
   </section>

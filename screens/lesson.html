@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* One section at a time, outline on the right, a short check at the end. Disclaimer banners from the Ext PDF removed (audit C4) */
+  .ls { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-6); align-items: start; }
+  @media (max-width: 1000px) { .ls { grid-template-columns: 1fr; } .ls aside { order: -1; } }
+  .ls-head { display: grid; gap: 4px; margin-bottom: var(--space-4); }
+  .ls-head h2 { font: var(--md-sys-typescale-headline-small); }
+  .ls-head span { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .sect { padding: var(--space-6); display: grid; gap: var(--space-4); }
+  .sect .over { font: var(--md-sys-typescale-label-medium); color: var(--md-sys-color-on-surface-variant); }
+  .sect h3 { font: var(--md-sys-typescale-title-large); }
+  .sect p { font: var(--md-sys-typescale-body-large); }
+  .points { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+  .points li { display: flex; gap: var(--space-3); align-items: flex-start; font: var(--md-sys-typescale-body-large); }
+  .points .icon { color: var(--md-sys-color-primary); flex: none; margin-top: 2px; }
+  .nav { display: flex; gap: var(--space-2); align-items: center; padding-top: var(--space-3); border-top: 1px solid var(--md-sys-color-outline-variant); }
+  .nav .spacer { flex: 1; }
+
+  .outline { padding: var(--space-5); display: grid; gap: var(--space-3); }
+  .outline h2 { font: var(--md-sys-typescale-title-medium); }
+  .bar { height: 6px; border-radius: 3px; background: var(--md-sys-color-surface-container-high); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--md-sys-color-primary); }
+  .outline ol { list-style: none; margin: 0; padding: 0; display: grid; }
+  .outline li button { width: 100%; display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1);
+                       border: 0; background: none; border-radius: var(--md-sys-shape-corner-small); font: var(--md-sys-typescale-body-large); color: var(--md-sys-color-on-surface); text-align: left; cursor: pointer; }
+  .outline li button:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
+  .outline li button[aria-current="step"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 500; }
+  .outline li .icon { font-size: 20px; color: var(--md-sys-color-on-surface-variant); }
+  .outline li .icon.ok { color: var(--md-sys-color-primary); }
+  .outline li button:disabled { cursor: default; color: var(--md-sys-color-on-surface-variant); }
+
+  .q { display: grid; gap: var(--space-2); padding: var(--space-4) 0; }
+  .q + .q { border-top: 1px solid var(--md-sys-color-outline-variant); }
+  .q legend { font: var(--md-sys-typescale-title-small); margin-bottom: var(--space-2); padding: 0; }
+  .q fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+  .q label { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; font: var(--md-sys-typescale-body-large); cursor: pointer; }
+  .q input { width: 18px; height: 18px; accent-color: var(--md-sys-color-primary); }
+  .q .fb { display: flex; gap: var(--space-2); align-items: center; font: var(--md-sys-typescale-body-medium); }
+  .q .fb.right { color: var(--md-sys-color-primary); }
+  .q .fb.wrong { color: var(--md-sys-color-error); }
+  .q .fb .icon { font-size: 18px; }
+  .done-box { display: flex; gap: var(--space-4); align-items: center; padding: var(--space-4) var(--space-5); background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); border-radius: var(--md-sys-shape-corner-medium); }
+  .done-box .icon { font-size: 32px; }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="training" data-title="Training" data-back="training.html">
+<main id="page">
+  <div class="ls">
+    <div><div class="ls-head" id="head"></div><section class="card sect" id="sect" aria-live="polite"></section></div>
+    <aside><section class="card outline" id="outline" aria-label="Lesson outline"></section></aside>
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, T = D.training, $ = function (s) { return document.querySelector(s); };
+  var id = T.lessons[SS.param("id")] ? SS.param("id") : "l1", L = T.lessons[id];
+  var mod = T.modules.filter(function (m) { return m.lessons.indexOf(id) > -1; })[0];
+  var p = SS.progress(id);
+  var CHECK = L.sections.length;     // the short check is the step after the last section
+  var at = p.completedOn ? 0 : (function () { var n = L.sections.findIndex(function (_, i) { return p.done.indexOf(i) < 0; }); return n < 0 ? CHECK : n; })();
+  var today = (function () { var d = new Date(D.todayDate + "T12:00:00"); return d.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]; })();
+
+  function head() {
+    $("#head").innerHTML = '<span>Module ' + (T.modules.indexOf(mod) + 1) + ' · ' + mod.title + '</span><h2>' + L.title + '</h2>' +
+      '<span>' + L.min + ' min · ' + (p.completedOn ? "Completed " + p.completedOn : SS.lessonPct(id) + "% done") + (L.required ? " · Required by " + L.required : "") + '</span>';
+  }
+
+  function outline() {
+    var allRead = p.done.length >= L.sections.length;
+    $("#outline").innerHTML = '<h2>Outline</h2><div class="bar" aria-hidden="true"><span style="width:' + SS.lessonPct(id) + '%"></span></div>' +
+      '<ol>' + L.sections.map(function (s, i) {
+        var ok = p.done.indexOf(i) > -1;
+        return '<li><button data-go="' + i + '"' + (i === at ? ' aria-current="step"' : "") + '>' + SS.icon(ok ? "check_circle" : "radio_button_unchecked", ok ? "ok" : "") + s.title + '</button></li>';
+      }).join("") +
+      '<li><button data-go="' + CHECK + '"' + (at === CHECK ? ' aria-current="step"' : "") + (allRead || p.completedOn ? "" : " disabled") + '>' +
+        SS.icon(p.completedOn ? "check_circle" : allRead ? "quiz" : "lock", p.completedOn ? "ok" : "") + 'Short check' + (allRead || p.completedOn ? "" : " · after the sections") + '</button></li></ol>';
+  }
+
+  function section() {
+    if (at === CHECK) return check();
+    var s = L.sections[at], last = at === L.sections.length - 1, read = p.done.indexOf(at) > -1;
+    $("#sect").innerHTML = '<span class="over">Section ' + (at + 1) + ' of ' + L.sections.length + '</span><h3>' + s.title + '</h3><p>' + s.body + '</p>' +
+      '<ul class="points">' + s.points.map(function (t) { return '<li>' + SS.icon("check") + t + '</li>'; }).join("") + '</ul>' +
+      '<div class="nav">' + (at > 0 ? '<button class="btn btn-text" id="prev">' + SS.icon("arrow_back") + 'Previous</button>' : "") + '<span class="spacer"></span>' +
+        (read && !last ? '<button class="btn btn-outlined" id="next">Next section</button>' : read && last ? '<button class="btn btn-filled" id="next">Go to the short check</button>'
+          : '<button class="btn btn-filled" id="next">' + (last ? "Mark done · go to the check" : "Mark done · next section") + '</button>') + '</div>';
+    if ($("#prev")) $("#prev").onclick = function () { go(at - 1); };
+    $("#next").onclick = function () {
+      if (p.done.indexOf(at) < 0) { p.done.push(at); SS.saveProgress(id, p); }
+      go(at + 1);
+    };
+  }
+
+  // Short check: answers are marked right or wrong with the right answer shown; all right finishes the lesson
+  function check() {
+    $("#sect").innerHTML = '<span class="over">Short check · ' + L.quiz.length + ' questions</span><h3>Check what you learned</h3>' +
+      (p.completedOn ? '<div class="done-box">' + SS.icon("military_tech") + '<span><b class="title-s">Lesson complete</b><br><span class="body-m">Completed ' + p.completedOn + '. You can take the check again any time.</span></span></div>' : "") +
+      '<form id="quiz" novalidate>' + L.quiz.map(function (q, i) {
+        return '<div class="q"><fieldset><legend>' + (i + 1) + '. ' + q.q + '</legend>' + q.a.map(function (a, k) {
+          return '<label><input type="radio" name="q' + i + '" value="' + k + '">' + a + '</label>';
+        }).join("") + '</fieldset><span class="fb" id="fb' + i + '" hidden></span></div>';
+      }).join("") +
+      '<div class="nav"><button type="button" class="btn btn-text" id="prev">' + SS.icon("arrow_back") + 'Back to the sections</button><span class="spacer"></span><button type="submit" class="btn btn-filled">Check answers</button></div></form>';
+    $("#prev").onclick = function () { go(L.sections.length - 1); };
+    $("#quiz").onsubmit = function (e) {
+      e.preventDefault();
+      var right = 0, missing = 0;
+      L.quiz.forEach(function (q, i) {
+        var pick = document.querySelector('input[name="q' + i + '"]:checked'), fb = $("#fb" + i);
+        fb.hidden = false;
+        if (!pick) { missing++; fb.className = "fb wrong"; fb.innerHTML = SS.icon("error") + "Choose an answer"; return; }
+        var ok = +pick.value === q.ok; if (ok) right++;
+        fb.className = "fb " + (ok ? "right" : "wrong");
+        fb.innerHTML = SS.icon(ok ? "check_circle" : "cancel") + (ok ? "Right" : "Not quite. The answer is: " + q.a[q.ok]);
+      });
+      if (missing) { SS.snackbar("Answer every question to check."); return; }
+      if (right === L.quiz.length) {
+        var first = !p.completedOn;
+        p.score = right; p.completedOn = p.completedOn || today; SS.saveProgress(id, p);
+        head(); outline();
+        SS.snackbar(first ? "Lesson complete. Nice work." : "All right again.", "Back to Training", function () { location.href = "training.html"; });
+      } else {
+        SS.snackbar(right + " of " + L.quiz.length + " right. Read the answers, then try again.");
+      }
+    };
+  }
+
+  function go(n) { at = Math.max(0, Math.min(CHECK, n)); head(); outline(); section(); window.scrollTo(0, 0); }
+  $("#outline").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b && !b.disabled) go(+b.dataset.go); });
+
+  document.title = L.title + " · Safe Sphere";
+  head(); outline(); section();
+});
+</script>
+</body>
+</html>

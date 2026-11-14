@@ -248,6 +248,125 @@ window.SS_DATA = {
     { id: "N-115", kind: "shelter", icon: "home", title: "Riverside Relief Hub is full", body: "Send evacuees to Community Hall (24 free) or Civic Sports Centre (8 free).", min: 9, read: true, link: "shelters.html", linkLabel: "See shelters" },
     { id: "N-114", kind: "command", icon: "campaign", title: "Boat team B reaches Sarwa by 15:10", body: "From Anand Verma. No action needed.", min: 12, read: true },
     { id: "N-110", kind: "report", icon: "description", title: "Field report due: Eldeco Disabled Society", body: "Mission MSN-2025-0119 finished yesterday. Submit the report today.", min: 240, read: true, link: "mission-details.html?id=MSN-2025-0119", linkLabel: "Open mission" },
-    { id: "N-104", kind: "training", icon: "school", title: "Continue Flood safety basics", body: "You're 25% through. Pick it up when you're off duty.", min: 1500, read: true, link: "coming-soon.html?s=training", linkLabel: "Resume lesson" }
+    { id: "N-104", kind: "training", icon: "school", title: "Continue Introduction to flood safety", body: "You're 25% through. Pick it up when you're off duty.", min: 1500, read: true, link: "lesson.html?id=l1", linkLabel: "Resume lesson" }
+  ],
+
+  // ----- Training (Sprint 5). Progress is kept in the browser; `seed` is where this responder starts -----
+  // Lessons: a few short sections, then a short check. Every lesson is different (the PDF repeated one card)
+  training: {
+    modules: [
+      { id: "m1", title: "Flood basics", lessons: ["l1", "l2", "l3"] },
+      { id: "m2", title: "Rescue skills", lessons: ["l4", "l5", "l6"] }
+    ],
+    lessons: {
+      l1: { title: "Introduction to flood safety", icon: "flood", min: 30, summary: "How floods behave and the hazards that catch responders out.",
+        sections: [
+          { title: "How flood water behaves", body: "Water rises faster than it looks, and moving water is far stronger than it seems.", points: ["15 cm of moving water can knock an adult over", "60 cm can float a car", "Water levels can rise after the rain has stopped, from upstream"] },
+          { title: "Hidden hazards", body: "What you can't see is what hurts you. Treat all flood water as unsafe.", points: ["Open drains and manholes under the surface", "Live wires and fallen poles", "Sewage and chemicals: cover cuts, wash hands"] },
+          { title: "Following warnings", body: "Warnings come from the district authority and command. Act on the newest one.", points: ["Check the time on every warning", "Pass warnings on word for word", "If two warnings disagree, ask command"] },
+          { title: "Working as a team", body: "Nobody enters water alone. Agree roles before you move.", points: ["Buddy system at all times", "One person keeps contact with command", "Agree a signal to stop and pull back"] }
+        ],
+        quiz: [
+          { q: "How much moving water can knock an adult over?", a: ["15 cm", "60 cm", "1 metre"], ok: 0 },
+          { q: "Two warnings disagree. What do you do?", a: ["Follow the stricter one and carry on", "Ask command which is current", "Follow the first one you got"], ok: 1 },
+          { q: "Who keeps contact with command?", a: ["Everyone, when they can", "One named person", "The person nearest the boat"], ok: 1 }
+        ] },
+      l2: { title: "Your go-bag", icon: "backpack", min: 20, summary: "What to carry so you can work for 12 hours without resupply.",
+        sections: [
+          { title: "Water, food and power", body: "Plan for a long shift with no shops open.", points: ["2 litres of water and purification tablets", "Energy food that needs no cooking", "Charged power bank and cable"] },
+          { title: "Safety kit", body: "Kit that keeps you and the people you help safe.", points: ["Life jacket and whistle", "Head torch with spare batteries", "Gloves and waterproof boots"] },
+          { title: "Documents", body: "Keep them dry in a sealed bag.", points: ["Responder ID card", "Emergency contact list on paper", "Copy of your unit's SOPs"] }
+        ],
+        quiz: [
+          { q: "How much water should your go-bag hold?", a: ["500 ml", "2 litres", "5 litres"], ok: 1 },
+          { q: "Why carry contacts on paper?", a: ["Phones can die or get wet", "It's faster than a phone", "Command asks for it"], ok: 0 }
+        ] },
+      l3: { title: "Reading flood warnings", icon: "campaign", min: 15, summary: "Warning levels, what each one asks of you, and where they come from.",
+        sections: [
+          { title: "Warning levels", body: "Most districts use three levels.", points: ["Yellow: be aware, check kit", "Orange: be ready to deploy", "Red: deploy and act now"] },
+          { title: "Trusted sources", body: "Only act on warnings from official channels.", points: ["District authority and IMD", "Your command in Safe Sphere", "Not forwarded social media messages"] }
+        ],
+        quiz: [
+          { q: "An orange warning means…", a: ["Be aware", "Be ready to deploy", "Deploy now"], ok: 1 },
+          { q: "A forwarded message says a dam has burst. You…", a: ["Act on it straight away", "Check with command first", "Ignore it"], ok: 1 }
+        ] },
+      l4: { title: "Water rescue: reach, throw, row, go", icon: "pool", min: 25, required: "15 Nov", summary: "The safest rescue first, entering the water last.",
+        sections: [
+          { title: "Reach", body: "Stay on land and reach with a pole, branch or rope.", points: ["Lie flat to lower your centre of gravity", "Never let the person pull you in"] },
+          { title: "Throw", body: "Throw something that floats with a rope attached.", points: ["Aim beyond the person and pull it to them", "Tell them to hold it to their chest"] },
+          { title: "Row, then go", body: "Use a boat if you have one. Swim only if trained, and never alone.", points: ["Approach from downstream", "Go in only with a life jacket and a line"] }
+        ],
+        quiz: [
+          { q: "What's the first thing to try?", a: ["Swim to them", "Reach from land", "Wait for a boat"], ok: 1 },
+          { q: "When throwing a float, aim…", a: ["At their head", "Beyond them, then pull it in", "Short, so they swim to it"], ok: 1 }
+        ] },
+      l5: { title: "Moving people with mobility needs", icon: "accessible", min: 20, summary: "Evacuating people who use wheelchairs, are elderly or can't walk far.",
+        sections: [
+          { title: "Ask first", body: "People know their own needs best.", points: ["Ask how they usually move and what hurts", "Bring their aids: wheelchair, medicines, glasses"] },
+          { title: "Choosing a shelter", body: "Check access before you set off.", points: ["Step-free entry and an accessible toilet", "Use the Shelters screen's Step-free filter"] }
+        ],
+        quiz: [
+          { q: "Before moving someone, you…", a: ["Lift them straight away", "Ask how they usually move", "Wait for a medic"], ok: 1 },
+          { q: "Which shelter suits a wheelchair user?", a: ["Any with space", "One with step-free entry", "The nearest one"], ok: 1 }
+        ] },
+      l6: { title: "First aid for cold and wet", icon: "medical_services", min: 20, summary: "Spotting and treating hypothermia in flood rescues.",
+        sections: [
+          { title: "Spot it", body: "Hypothermia creeps up, even in warm months.", points: ["Shivering, confusion, slurred speech", "Children and elderly people cool fastest"] },
+          { title: "Treat it", body: "Warm slowly and get help.", points: ["Remove wet clothes, wrap in dry layers", "Warm sweet drinks if they're alert", "Call the medical team if confused or drowsy"] }
+        ],
+        quiz: [
+          { q: "Who cools fastest?", a: ["Adults", "Children and elderly people", "Everyone the same"], ok: 1 },
+          { q: "Someone is drowsy and confused. You…", a: ["Give a hot drink", "Call the medical team", "Let them sleep"], ok: 1 }
+        ] }
+    },
+    // Where this responder starts: 1 of 4 sections of l1 done (the notification's "25%"); l3 completed earlier
+    seed: { l1: { done: [0] }, l3: { done: [0, 1], score: 2, completedOn: "21 Oct" } },
+    drills: [
+      { id: "d1", title: "Virtual evacuation drill", icon: "view_in_ar", min: 15, solo: true, summary: "Lead a group of 12 out of a flooding street, with three decisions to make." },
+      { id: "d2", title: "Night boat rescue", icon: "directions_boat", min: 90, team: "Boat team B", when: "Sat 1 Nov, 18:00", where: "Dumri Ghat", summary: "Low-light boat handling and casualty transfer with your team." },
+      { id: "d3", title: "Shelter handover drill", icon: "home", min: 60, team: "Barabanki responders", when: "Tue 4 Nov, 10:00", where: "Community Hall", summary: "Practise headcounts, needs lists and handover to shelter staff." }
+    ],
+    // Virtual evacuation drill: decision points with feedback on every choice (no score, a debrief)
+    scenario: {
+      briefing: "You lead a responder team in a riverside street. Water is rising near the only access road. Twelve people are waiting for you, including two wheelchair users and a baby.",
+      steps: [
+        { q: "What do you do first?", options: [
+          { t: "Confirm conditions with command", d: "Ask about access, capacity and the group's needs before moving.", best: true, why: "You get the current road status and a shelter that fits before anyone moves." },
+          { t: "Take the shortest road you can see", d: "Set off without checking access.", why: "The shortest road may already be cut off; you could strand the group halfway." },
+          { t: "Start moving everyone straight away", d: "Act before there's a shared plan.", why: "Speed matters, but without a plan the wheelchair users and the baby may be left behind." } ] },
+        { q: "The main road ahead has knee-deep, moving water.", options: [
+          { t: "Walk through holding a rope", d: "Cross together, slowly.", why: "Knee-deep moving water can knock adults over, and wheelchairs can't cross it." },
+          { t: "Turn back and use the north lane", d: "After command confirms it's passable.", best: true, why: "A confirmed, longer route is safer than any crossing of moving water." },
+          { t: "Wait for a boat", d: "Hold the group on high ground.", why: "Reasonable if no route is open, but command says the north lane is passable: waiting loses time." } ] },
+        { q: "You reach Community Hall. It has 24 spaces for your 12 people.", options: [
+          { t: "Hand over with a headcount and needs list", d: "Names, medicines, mobility aids, the baby's needs.", best: true, why: "Shelter staff know who arrived and what they need; nobody gets lost." },
+          { t: "Leave them with volunteers and go", d: "Get back to the next alert faster.", why: "Without a handover, needs like medicines and the baby's feeds can be missed." },
+          { t: "Stay until everyone is settled", d: "Make sure they're comfortable first.", why: "Kind, but you're needed elsewhere; a proper handover does the same job faster." } ] }
+      ]
+    }
+  },
+
+  // ----- Mission SOPs (Sprint 5): checklists you can tick on a mission -----
+  sops: [
+    { id: "flood", title: "Flood safety basics", icon: "flood", version: "v2.1", approved: "NDRF Barabanki", updated: "12 Oct 2026",
+      groups: [
+        { title: "Before deployment", items: ["Confirm your mission, team roles and command contact", "Read the latest warnings for your area", "Check kit: life jacket, torch, radio, charged phone"] },
+        { title: "At the scene", items: ["Stop and look before approaching: water depth, current, wires", "Confirm the route with command; don't assume a road is passable", "Ask about people with medical or mobility needs"] },
+        { title: "Handover and reporting", items: ["Hand over with a headcount and needs list", "Tell command where everyone went", "Write the field report the same day"] } ] },
+    { id: "evac", title: "Evacuating a building", icon: "directions_run", version: "v1.4", approved: "NDRF Barabanki", updated: "3 Oct 2026",
+      groups: [
+        { title: "Before entering", items: ["Check the structure for cracks and leaning walls", "Turn off power at the main switch if it's safe", "Agree an exit route and a meeting point"] },
+        { title: "Inside", items: ["Search room by room, top floor last if water is rising", "Mark searched rooms on the door", "Move people with mobility needs first, with their aids"] },
+        { title: "After", items: ["Count everyone at the meeting point", "Report anyone missing to command at once", "Record the building as cleared"] } ] },
+    { id: "boat", title: "Boat rescue", icon: "directions_boat", version: "v2.0", approved: "NDRF Barabanki", updated: "28 Sep 2026",
+      groups: [
+        { title: "Before launch", items: ["Everyone wears a life jacket, fastened", "Check fuel, paddles, rope and throw bag", "Brief the crew: roles, signals, capacity"] },
+        { title: "On the water", items: ["Approach from downstream", "Watch for submerged walls, wires and debris", "Never exceed the boat's capacity"] },
+        { title: "Landing", items: ["Land at a confirmed safe point", "Hand people to shelter or medical staff", "Log trips and numbers for the report"] } ] },
+    { id: "aid", title: "First aid on scene", icon: "medical_services", version: "v1.2", approved: "NDRF medical cell", updated: "20 Sep 2026",
+      groups: [
+        { title: "Check", items: ["Make the area safe before helping", "Check breathing and bleeding first", "Ask for the medical team early, not late"] },
+        { title: "Treat", items: ["Stop bleeding with firm pressure", "Keep people warm and dry", "Don't give food or drink to anyone drowsy"] },
+        { title: "Hand over", items: ["Tell medics what happened and what you did", "Note times of any treatment", "Add it to the field report"] } ] }
   ]
 };

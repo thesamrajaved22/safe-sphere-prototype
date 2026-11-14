@@ -29,7 +29,7 @@
   .bar > * { pointer-events: auto; }
   .search-wrap { position: relative; flex: 0 1 380px; min-width: 260px; }
   .search { display: flex; align-items: center; gap: var(--space-2); height: 48px; padding: 0 4px 0 16px; border-radius: var(--md-sys-shape-corner-medium); }
-  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-large); }
+  .search input { flex: 1; min-width: 0; align-self: stretch; border: 0; outline: 0; background: transparent; color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-body-large); }
   /* type=search adds the browser's own (blue) clear button; hide it so only our × shows */
   .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
   .search:focus-within { box-shadow: var(--md-sys-elevation-2), 0 0 0 2px var(--md-sys-color-primary); }

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training · Safe Sphere</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/components.css">
+<style>
+  /* Final PDF: tabs For responders / For teams, module rows of cards. Changes: every card is a different lesson
+     (the PDF repeated one), status + progress on each, no photos */
+  .tr { display: grid; gap: var(--space-6); }
+  .tr h2 { font: var(--md-sys-typescale-title-medium); }
+  .tr .sec { display: grid; gap: var(--space-3); }
+  .tr .sec-head { display: flex; align-items: baseline; gap: var(--space-3); }
+  .tr .sec-head span { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+
+
+  /* Same as the Quick help icons: 40 px circle, 24 px icon at the default weight */
+  .thumb-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
+              background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+
+  .courses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+  @media (max-width: 1100px) { .courses { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .course { display: grid; grid-template-rows: auto auto 1fr auto auto; gap: var(--space-2); padding: var(--space-4) var(--space-5); }
+  .course .top { display: flex; align-items: center; gap: var(--space-3); }
+  .course .top .status { margin-left: auto; }
+  .course h3 { font: var(--md-sys-typescale-title-medium); margin-top: var(--space-2); }
+  .course p { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .course .meta { display: flex; align-items: center; gap: var(--space-3); font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
+  .course .acts { margin-top: var(--space-1); }
+  .course .acts .btn-text:first-child { margin-left: -12px; }
+
+  .bar { height: 6px; border-radius: 3px; background: var(--md-sys-color-surface-container-high); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--md-sys-color-primary); border-radius: 3px; }
+
+  .drill { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-4) var(--space-5); }
+  .drill .text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .drill b { font: var(--md-sys-typescale-title-medium); }
+  .drill .meta { font: var(--md-sys-typescale-body-medium); color: var(--md-sys-color-on-surface-variant); }
+  .drill .when { display: flex; gap: var(--space-4); font: var(--md-sys-typescale-body-medium); margin-top: 4px; }
+  .drill .when span { display: inline-flex; align-items: center; gap: 4px; }
+  .drill .when .icon { font-size: 18px; color: var(--md-sys-color-on-surface-variant); }
+</style>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</head>
+<body data-page="training" data-title="Training">
+<main id="page">
+  <div class="tabs" role="tablist" aria-label="Training">
+    <button class="tab" role="tab" data-tab="you">For you</button>
+    <button class="tab" role="tab" data-tab="team">For your team</button>
+  </div>
+  <div class="tr" id="tr" role="tabpanel"></div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var D = SS_DATA, T = D.training, $ = function (s) { return document.querySelector(s); };
+  var tab = location.hash === "#team" ? "team" : "you";
+  var RSVP_KEY = "ss-rsvp";
+  function rsvps() { try { return JSON.parse(localStorage.getItem(RSVP_KEY)) || {}; } catch (e) { return {}; } }
+
+  function state(id) {
+    var L = T.lessons[id], p = SS.progress(id), pct = SS.lessonPct(id);
+    if (p.completedOn) return { chip: '<span class="status done">Completed ' + p.completedOn + '</span>', btn: "Review", pct: 100 };
+    if (pct > 0) return { chip: '<span class="status active">' + pct + '% done</span>', btn: "Resume", pct: pct };
+    if (L.required) return { chip: '<span class="status new">Required by ' + L.required + '</span>', btn: "Start", pct: 0 };
+    return { chip: '<span class="status neutral">Not started</span>', btn: "Start", pct: 0 };
+  }
+
+  function course(id) {
+    var L = T.lessons[id], st = state(id);
+    return '<article class="card course">' +
+      '<div class="top"><span class="thumb-ic">' + SS.icon(L.icon) + '</span>' + st.chip + '</div>' +
+      '<h3>' + L.title + '</h3>' +
+      '<p>' + L.summary + '</p>' +
+      '<div class="meta"><span>' + L.min + ' min</span><span>·</span><span>' + L.sections.length + ' sections + a short check</span></div>' +
+      '<div class="bar" aria-hidden="true"><span style="width:' + st.pct + '%"></span></div>' +
+      '<div class="acts"><a class="btn btn-text" href="lesson.html?id=' + id + '">' + st.btn + '</a></div>' +
+    '</article>';
+  }
+
+  function forYou() {
+    var html = "";
+    T.modules.forEach(function (m, i) {
+      var done = m.lessons.filter(function (id) { return SS.lessonPct(id) === 100; }).length;
+      html += '<section class="sec"><div class="sec-head"><h2>Module ' + (i + 1) + ' · ' + m.title + '</h2><span>' + done + ' of ' + m.lessons.length + ' done</span></div>' +
+        '<div class="courses">' + m.lessons.map(course).join("") + '</div></section>';
+    });
+    var d = T.drills.filter(function (x) { return x.solo; })[0];
+    html += '<section class="sec"><div class="sec-head"><h2>Practice</h2><span>Scenarios you can run on your own</span></div>' +
+      '<div class="card drill"><span class="thumb-ic">' + SS.icon(d.icon) + '</span><span class="text"><b>' + d.title + '</b><span class="meta">' + d.summary + ' · ' + d.min + ' min' + lastRun(d.id) + '</span></span>' +
+      '<a class="btn btn-outlined" href="drill.html?id=' + d.id + '">Open drill</a></div></section>';
+    return html;
+  }
+
+  // The drill's last debrief (kept by drill.html), shown as a quiet note
+  function lastRun(id) { try { var r = (JSON.parse(localStorage.getItem("ss-drill")) || {})[id]; return r ? " · Last run: " + r.safest + " of " + r.of + " safest choices" : ""; } catch (e) { return ""; } }
+
+  function forTeam() {
+    var r = rsvps();
+    return '<section class="sec"><div class="sec-head"><h2>Team drills</h2><span>Scheduled by your unit</span></div>' +
+      T.drills.filter(function (x) { return x.team; }).map(function (d) {
+        var going = !!r[d.id];
+        return '<div class="card drill"><span class="thumb-ic">' + SS.icon(d.icon) + '</span><span class="text"><b>' + d.title + '</b><span class="meta">' + d.summary + '</span>' +
+          '<span class="when"><span>' + SS.icon("event") + d.when + '</span><span>' + SS.icon("location_on") + d.where + '</span><span>' + SS.icon("groups") + d.team + '</span></span></span>' +
+          '<button class="chip" data-rsvp="' + d.id + '" aria-pressed="' + going + '">' + (going ? "Attending" : "I'll attend") + '</button></div>';
+      }).join("") + '</section>';
+  }
+
+  function render() {
+    document.querySelectorAll(".tab").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === tab); });
+    $("#tr").innerHTML = tab === "you" ? forYou() : forTeam();
+  }
+  document.querySelector(".tabs").addEventListener("click", function (e) {
+    var b = e.target.closest(".tab"); if (!b) return;
+    tab = b.dataset.tab; history.replaceState(null, "", "#" + tab); render();
+  });
+  $("#tr").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rsvp]"); if (!b) return;
+    var r = rsvps(), id = b.dataset.rsvp, d = T.drills.filter(function (x) { return x.id === id; })[0];
+    if (r[id]) delete r[id]; else r[id] = true;
+    try { localStorage.setItem(RSVP_KEY, JSON.stringify(r)); } catch (err) {}
+    render();
+    SS.snackbar(r[id] ? "You're down for " + d.title + ", " + d.when + "." : "Removed from " + d.title + ".");
+  });
+  render();
+});
+</script>
+</body>
+</html>
